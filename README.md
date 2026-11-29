@@ -18,7 +18,7 @@
 | **设置** | **关于** |
 | ![](docs/screenshots/settings-dark.png) | ![](docs/screenshots/about-dark.png) |
 
-> 以上为全部 10 个页面的真实截图（v1.10.3，深色主题）。浅色主题效果见 `docs/screenshots/*-light.png`。
+> 以上为全部 10 个页面的真实截图（v1.10.3，深色主题）。
 
 ## 功能一览
 

@@ -32,7 +32,7 @@
 
 ## 发布配置
 
-- `.vscode/`、属性目录 `Properties/PublishProfiles/`：含 win-x64 / arm64 / x86 发布配置。
+- 发布走 `Installer-Inno/build-installer.ps1 -Arch x64|arm64|x86` 命令行参数，不依赖 VS 的 PublishProfiles。
 - `docs/screenshots/`：界面截图；`docs/icon.png`：应用图标。
 
 ## 下载源（v1.10.3）
