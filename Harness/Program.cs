@@ -67,6 +67,9 @@ var c4Cases = new (string Url, bool Expected)[]
     ("https://sub.githubusercontent.com/x", true),
     ("https://api.github.com/repos/294970144/maruko-box/releases/latest", true),
     ("https://gitee.com/zhang-lin701442/maruko-box/releases/download/v1.10.7/x.exe", true),
+    // 【A5】Gitee 附件 CDN 子域（下载 302 跳转目标）
+    ("https://foruda.gitee.com/attach_file/123/x.exe?token=abc", true),
+    ("https://fosdb.gitee.com/attach_file/123/x.exe?token=abc", true),
     ("https://mirror.lzu.edu.cn/jellyfin/ffmpeg/windows/8.x/x.zip", true),
     ("http://github.com/x.exe", false),
     ("https://evil.com/x.exe", false),
@@ -155,6 +158,53 @@ if (args.Any(a => a.Equals("audio-fix", StringComparison.OrdinalIgnoreCase)))
 if (args.Any(a => a.Equals("update-notify", StringComparison.OrdinalIgnoreCase)))
 {
     return UpdateNotifyRegression();
+}
+if (args.Any(a => a.Equals("update-asset", StringComparison.OrdinalIgnoreCase)))
+{
+    return UpdateAssetRegression();
+}
+
+// ---------- 双架构安装包选择回归（A4：v1.11.0 更新校验失败根因） ----------
+static int UpdateAssetRegression()
+{
+    var fails = 0;
+    void Check(string name, bool ok, string? detail = null)
+    {
+        if (!ok) fails++;
+        Console.WriteLine($"  {(ok ? "PASS" : "FAIL")} {name}{(detail is null ? "" : $" — {detail}")}");
+    }
+
+    Console.WriteLine("=== A4: 按架构选安装包（GitHub 顺序 arm64 在前 / Gitee x64 在前）===");
+    var gitHubOrder = new[]
+    {
+        "MarukoBoxSetup-Inno_1.11.0-arm64.exe",
+        "MarukoBoxSetup-Inno_1.11.0.exe"
+    };
+    var giteeOrder = new[]
+    {
+        "MarukoBoxSetup-Inno_1.11.0.exe",
+        "MarukoBoxSetup-Inno_1.11.0-arm64.exe",
+        "v1.11.0.zip", "v1.11.0.tar.gz"
+    };
+
+    foreach (var (label, names) in new[] { ("GitHub", gitHubOrder), ("Gitee", giteeOrder) })
+    {
+        var x64Idx = UpdateService.SelectInstallerAssetIndex(names, "X64");
+        var armIdx = UpdateService.SelectInstallerAssetIndex(names, "Arm64");
+        Check($"{label}: x64 选无后缀包", x64Idx >= 0 && !UpdateService.IsArm64AssetName(names[x64Idx]), names[x64Idx]);
+        Check($"{label}: Arm64 选 -arm64 包", armIdx >= 0 && UpdateService.IsArm64AssetName(names[armIdx]), names[armIdx]);
+    }
+
+    var single = new[] { "MarukoBoxSetup-Inno_1.10.8.exe" };
+    Check("单包：x64 正常", UpdateService.SelectInstallerAssetIndex(single, "X64") == 0);
+    Check("单包：Arm64 回退唯一包", UpdateService.SelectInstallerAssetIndex(single, "Arm64") == 0);
+    Check("无安装包：返回 -1", UpdateService.SelectInstallerAssetIndex(new[] { "a.zip" }, "X64") == -1);
+    Check("大小写变体识别", UpdateService.IsArm64AssetName("MARUKOBOXSETUP-INNO_1.11.0-ARM64.EXE"));
+    Check("x64 包不误判 ARM64", !UpdateService.IsArm64AssetName("MarukoBoxSetup-Inno_1.11.0.exe"));
+
+    Console.WriteLine($"=== A4 资产选择: {(fails == 0 ? "全部通过" : $"失败 {fails} 项")} ===");
+    Console.Out.Flush();
+    return fails == 0 ? 0 : 1;
 }
 
 // ---------- 「检测到新版本」通知节流策略回归（纯逻辑） ----------

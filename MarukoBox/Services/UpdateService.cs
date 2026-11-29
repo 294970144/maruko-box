@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
@@ -520,22 +521,28 @@ public sealed partial class UpdateService : IUpdateService
 
         string? url = null;
         long assetSize = 0;
+        string? assetDigest = null;
+        string? selectedAssetName = null;
         if (doc.RootElement.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
         {
-            foreach (var asset in assets.EnumerateArray())
+            // 【A4 修复】双架构资产必须按当前进程架构挑选。GitHub API 按名字排序返回，
+            // "-arm64.exe" 排在 ".exe" 前面；旧代码取第一个匹配项 → x64 用户拿到 ARM64 包，
+            // 与正文的 x64 哈希对不上，校验必然失败。Gitee 顺序相反，所以此前只有 GitHub 源踩坑。
+            var allAssets = assets.EnumerateArray().ToList();
+            var names = allAssets.Select(a =>
+                a.TryGetProperty("name", out var n) ? n.GetString() ?? string.Empty : string.Empty).ToList();
+            var index = SelectInstallerAssetIndex(names,
+                System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString());
+            if (index >= 0)
             {
-                var name = asset.TryGetProperty("name", out var n) ? n.GetString() : null;
-                // 安装包资产名：MarukoBoxSetup-Inno_1.2.0.exe
-                if (name is not null
-                    && name.StartsWith("MarukoBoxSetup", StringComparison.OrdinalIgnoreCase)
-                    && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
-                {
-                    url = asset.TryGetProperty("browser_download_url", out var u) ? u.GetString() : null;
-                    // GitHub 资产 JSON 自带精确 size；Gitee API 实测只有 name + url
-                    assetSize = asset.TryGetProperty("size", out var s) && s.ValueKind == JsonValueKind.Number
-                        ? s.GetInt64() : 0L;
-                    break;
-                }
+                var asset = allAssets[index];
+                selectedAssetName = names[index];
+                url = asset.TryGetProperty("browser_download_url", out var u) ? u.GetString() : null;
+                // GitHub 资产 JSON 自带精确 size 与 digest；Gitee API 实测只有 name + url
+                assetSize = asset.TryGetProperty("size", out var s) && s.ValueKind == JsonValueKind.Number
+                    ? s.GetInt64() : 0L;
+                assetDigest = asset.TryGetProperty("digest", out var d) && d.ValueKind == JsonValueKind.String
+                    ? d.GetString() : null;
             }
         }
 
@@ -558,10 +565,74 @@ public sealed partial class UpdateService : IUpdateService
         // 【C4 第二阶段】期望哈希改从 Release 正文取得：当前发布策略不上传旁挂 .sha256，
         // 与资产同源的旁挂校验长期空转；正文内嵌哈希是独立于资产 CDN 的信任锚
         // （发布账号级妥协仍可篡改正文，留待内嵌公钥验签收口）。
-        var expectedSha256 = ExtractInstallerHash(
+        var bodyHash = ExtractInstallerHash(
             doc.RootElement.TryGetProperty("body", out var bodyEl) ? bodyEl.GetString() : null);
 
+        // 【A4】正文「安装包 SHA-256:」是 x64 主包的锚。若选中的是 ARM64 资产，
+        // 正文哈希与之无关，必须改用资产自带 digest（GitHub 对资产逐条计算，
+        // 形如 "sha256:<64hex>"）——否则下载 ARM64 包拿 x64 哈希校验必然失败。
+        // 没有 digest（如 Gitee）时保留正文哈希，交由既有「显式确认」兜底。
+        var expectedSha256 = IsArm64AssetName(selectedAssetName) && assetDigest is not null
+            ? ExtractDigestHash(assetDigest)
+            : bodyHash;
+
+        App.LogInfo($"更新资产：{selectedAssetName ?? "(未知)"}；期望哈希来源："
+            + (expectedSha256 == bodyHash && bodyHash is not null ? "Release 正文" : "资产 digest"));
+
         return new AppReleaseInfo(rawTag, version, url, assetSize, expectedSha256);
+    }
+
+    /// <summary>
+    /// 安装包资产是否为 ARM64 变体（文件名含 "-arm64"，如 MarukoBoxSetup-Inno_1.11.0-arm64.exe）。
+    /// </summary>
+    public static bool IsArm64AssetName(string? name) =>
+        !string.IsNullOrEmpty(name) &&
+        name.Contains("-arm64", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// 按当前进程架构从资产名列表中挑安装包索引；无匹配时回退到第一个安装包。
+    /// 抽成纯逻辑便于 Harness 回归（双架构资产顺序在不同源上相反）。
+    /// </summary>
+    public static int SelectInstallerAssetIndex(IReadOnlyList<string> names, string currentArchitecture)
+    {
+        var candidates = new List<int>();
+        for (var i = 0; i < names.Count; i++)
+        {
+            var n = names[i];
+            if (n.StartsWith("MarukoBoxSetup", StringComparison.OrdinalIgnoreCase) &&
+                n.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            {
+                candidates.Add(i);
+            }
+        }
+
+        if (candidates.Count == 0)
+        {
+            return -1;
+        }
+
+        var wantArm64 = string.Equals(currentArchitecture, "Arm64", StringComparison.OrdinalIgnoreCase);
+        foreach (var i in candidates)
+        {
+            if (IsArm64AssetName(names[i]) == wantArm64)
+            {
+                return i;
+            }
+        }
+
+        return candidates[0];
+    }
+
+    /// <summary>从 GitHub 资产 digest（"sha256:hex"）中取出 64 位哈希。</summary>
+    private static string? ExtractDigestHash(string? digest)
+    {
+        if (string.IsNullOrEmpty(digest))
+        {
+            return null;
+        }
+
+        var m = Regex.Match(digest, @"\b([0-9a-fA-F]{64})\b");
+        return m.Success ? m.Groups[1].Value.ToLowerInvariant() : null;
     }
 
     /// <summary>
@@ -932,7 +1003,13 @@ public sealed partial class UpdateService : IUpdateService
     internal static bool IsTrustedDownloadUrl(string url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var uri)
         && uri.Scheme == Uri.UriSchemeHttps
-        && (uri.Host is "github.com" or "api.github.com" or "gitee.com" or "mirror.lzu.edu.cn"
+        && (uri.Host is "github.com" or "api.github.com" or "mirror.lzu.edu.cn"
+            // 【A5】Gitee 附件下载会 302 到官方 CDN 子域（实测 foruda.gitee.com /
+            // 用户网络分配到 fosdb.gitee.com），旧白名单只列裸 gitee.com 导致第二跳被拦，
+            // 报「下载地址不在受信来源白名单内」。放宽到 *.gitee.com 官方子域——
+            // gitee.com.attacker.net 之类仍被拒（不以 .gitee.com 结尾）。
+            || uri.Host.Equals("gitee.com", StringComparison.OrdinalIgnoreCase)
+            || uri.Host.EndsWith(".gitee.com", StringComparison.OrdinalIgnoreCase)
             || uri.Host.EndsWith(".githubusercontent.com", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>【C4 修复】拒绝白名单外的下载地址（http 明文或未受信主机）。</summary>

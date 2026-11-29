@@ -74,6 +74,13 @@
 | **N-Update** | 启动自动检查发现新版只点亮「设置」徽标，后台/最小化时看不到 | `RunStartupUpdateCheckAsync` 只改 UI 徽标，通知服务原本只有「任务完成」一种 | 复用 `NotificationService.ShowAsync` 加激活参数（`action=update`、`tag`）：发现新版时弹通知（受「系统通知」总开关 + `AutoCheckUpdates` 双重门控）；点击通知 → `MainWindow.OpenUpdateFromNotification()` 提到前台、选中「设置」项导航、执行 `SettingsViewModel.CheckUpdateCommand` 走既有「发现新版本」弹窗——不复制弹窗逻辑 |
 | **N-Update-2** | 用户不立即升级时每次启动都弹同一版本通知 | 无节流 | `UpdateNotificationPolicy.Evaluate`：同一 tag 最多 3 次（大小写不敏感），换版本重新计数；状态存 `AppConfig.NotifiedUpdateTag` / `NotifiedUpdateCount`。**仅在通知结果为 `Submitted` 时才写回计数**，通道不可用/开关关闭不白耗配额。注意 `AppNotificationActivatedEventArgs.Arguments` 是 `IDictionary<string,string>`，不是字符串 |
 
+## 更新链路（多架构 / CDN 重定向）
+
+| ID | 现象 | 根因 | 对策 |
+|----|------|------|------|
+| **A4** | v1.11.0 从 1.10.8 更新时报「SHA-256 与发布的不一致」 | 首次双包同发，GitHub API 按名字排序返回（`-arm64.exe` 在前）；`GetLatestAppReleaseAsync` 取第一个 `MarukoBoxSetup*.exe` 就 break → x64 用户下载了 ARM64 包，而正文哈希是 x64 的。Gitee 顺序相反，故只 GitHub 源踩坑 | 新增 `SelectInstallerAssetIndex(names, arch)` 按 `RuntimeInformation.ProcessArchitecture` 选包；ARM64 资产的期望哈希改用 GitHub 资产自带 `digest`（与资产严格绑定），x64 仍用正文锚保持高信任模型 |
+| **A5** | CN 源报「下载地址不在受信来源白名单内，已中止」 | Gitee 发行附件下载 302 到官方 CDN 子域（实测 `foruda.gitee.com`，用户侧 `fosdb.gitee.com`），白名单只列裸 `gitee.com` | 放宽到 `*.gitee.com` 官方子域；`gitee.com.attacker.net` 之类仍拒绝。C4 白名单/逐跳校验机制不变 |
+
 ## 安全与脱敏
 
 - **路径脱敏**：日志中路径统一替换为 `<path>`。
