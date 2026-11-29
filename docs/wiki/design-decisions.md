@@ -9,6 +9,9 @@
 | **C1** | x264/x265 重编码 100% 失败 | 误写 x264 命令行名 `-keyint` / `-min-keyint`（ffmpeg 不认） | 改为 ffmpeg 参数 `-g` / `-keyint_min`（v1.10.1） |
 | **C2** | AMF 报 `Error setting option rc to value vbr` | NVENC/AMF/QSV 共用 NVENC 私有参数（`-rc`/`-preset`） | 按 `EncoderType` 分家：NVENC 保留、AMF 用 `-rc cqp\|cbr\|vbr_peak`+`-quality`+`-usage transcoding`、QSV 用 VBV+`-preset` 映射（v1.10.1） |
 | **C3** | 能力检测「假可用」 | 只读 `ffmpeg -encoders` 文本（jellyfin 便携版无条件编进全套，无显卡也列 true） | 对每种编码器**真编 5 帧到 null、退出码 0 才算可用**，探针尺寸须 ≥ 320×240（v1.10.1，见 GpuDetectionService） |
+| **A1** | 音频输出里混进视频流（mp4→aac 带 h264、带封面 mp3→flac 带 png） | `BuildAudioArguments` 无 `-map`，ffmpeg 默认「每类流挑一条最佳」；音频页白名单含视频容器，属合法入口 | 统一追加 `-map 0:a:0` 只取主音轨：既杜绝视频流误带，又让无音轨输入明确失败。取舍：内嵌封面被丢弃（曾验证 `-map 0:v:0 -c:v copy -disposition:v attached_pic` 可保留封面，但真视频输入也会被塞入，放弃） |
+| **A2** | 批量音频转码后文件数少于队列数 | 音频页 `StartAsync` 漏调 `OutputNaming.DedupeBatch`，不同目录的同名源在「原名」规则下生成同一路径，后一次 `-y` 覆盖前一次 | 仿视频页 N3：`assignedOutputs` HashSet + 逐个 `DedupeBatch`（大小写不敏感），本批次内追号 `_2`/`_3` |
+| **A3** | 选「7.1 全景声」后 MP3/WMA/AC3/E-AC3/MP2 必然失败 | UI 声道选项固定 5 档，但实测 mp3/wma/mp2 只认 1/2 声道、ac3/eac3 到 5.1，其余 9 种才支持 7.1 | `AudioPreset.MaxChannelsFor` 集中维护上限（由真实 ffmpeg 实测得出）；ViewModel 派生 `AvailableChannels` 随编码器切换刷新，超限选择自动回退「自动」（参考视频页 `RaiseVisibility`）；不静默钳制，避免用户以为拿到了 7.1 |
 
 ## 硬件加速
 

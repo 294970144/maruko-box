@@ -144,7 +144,7 @@
                                     <StackPanel Grid.Column="1" Spacing="6"
                                                 Visibility="{x:Bind ViewModel.UserLevel, Mode=OneWay, Converter={StaticResource UserLevelToVisibility}, ConverterParameter='Expert'}">
                                         <TextBlock Text="声道" Opacity="0.8" />
-                                        <ComboBox ItemsSource="{x:Bind ViewModel.ChannelOptions, Mode=OneWay}"
+                                        <ComboBox ItemsSource="{x:Bind ViewModel.AvailableChannels, Mode=OneWay}"
                                                   DisplayMemberPath="Name" SelectedValuePath="Value"
                                                   SelectedValue="{x:Bind ViewModel.SelectedChannels, Mode=TwoWay}"
                                                   HorizontalAlignment="Stretch" />

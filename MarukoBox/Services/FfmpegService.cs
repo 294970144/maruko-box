@@ -1469,7 +1469,11 @@ public class FfmpegService : IFfmpegService
     /// </summary>
     private static string BuildAudioArguments(string input, string output, AudioPreset p)
     {
-        var sb = new StringBuilder($"-i \"{input}\" ");
+        // 【A1 修复】只映射主音轨：ffmpeg 默认会按「每类流挑一条最佳」自动选择，
+        // 视频文件（音频页白名单含视频容器）或带内嵌封面的 mp3/flac 会把 h264/png
+        // 视频流一起塞进输出（aac→.m4a 因是 mp4 容器尤其明显）。显式 -map 0:a:0
+        // 既杜绝视频流误带，也让无音轨输入明确失败而不是静默产出坏文件。
+        var sb = new StringBuilder($"-i \"{input}\" -map 0:a:0 ");
 
         var encoder = AudioPreset.EncoderFor(p.Codec);
         if (encoder is null)

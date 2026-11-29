@@ -37,6 +37,7 @@ public partial class AudioViewModel : ObservableObject
     {
         Queue.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasQueue));
         OutputDir = _config.Load().OutputDirectory;
+        RefreshAvailableChannels();
     }
 
     public ObservableCollection<OptionEntry> CodecOptions { get; } = new()
@@ -68,6 +69,7 @@ public partial class AudioViewModel : ObservableObject
         new() { Value = "320", Name = "320 kbps" }
     };
 
+    /// <summary>声道全集（含所有档位），用于把选中值翻译成摘要文案。</summary>
     public ObservableCollection<OptionEntry> ChannelOptions { get; } = new()
     {
         new() { Value = "0", Name = "自动" },
@@ -76,6 +78,9 @@ public partial class AudioViewModel : ObservableObject
         new() { Value = "6", Name = "5.1 环绕" },
         new() { Value = "8", Name = "7.1 全景声" }
     };
+
+    /// <summary>当前编码器实际可选的声道（A3 动态约束，避免给出必然失败的档位）。</summary>
+    public ObservableCollection<OptionEntry> AvailableChannels { get; } = new();
 
     public ObservableCollection<OptionEntry> SampleRateOptions { get; } = new()
     {
@@ -120,7 +125,36 @@ public partial class AudioViewModel : ObservableObject
         }
     }
 
-    partial void OnSelectedCodecChanged(string value) => OnPropertyChanged(nameof(TargetSummary));
+    partial void OnSelectedCodecChanged(string value)
+    {
+        RefreshAvailableChannels();
+        OnPropertyChanged(nameof(TargetSummary));
+    }
+
+    /// <summary>
+    /// 【A3 修复】按当前编码器收敛可选声道：mp3/wma/mp2 只到立体声、ac3/eac3 到 5.1、
+    /// copy 仅「自动」。若先前选中的档位超出新上限，自动回退到「自动」，避免界面
+    /// 保留一个必然转码失败的选项（参考视频页 RaiseVisibility 的自适应模式）。
+    /// </summary>
+    private void RefreshAvailableChannels()
+    {
+        var max = AudioPreset.MaxChannelsFor(SelectedCodec);
+        var allowed = ChannelOptions
+            .Where(o => o.Value == "0" || (int.TryParse(o.Value, out var n) && n <= max))
+            .ToList();
+
+        AvailableChannels.Clear();
+        foreach (var option in allowed)
+        {
+            AvailableChannels.Add(option);
+        }
+
+        if (int.TryParse(SelectedChannels, out var current) && current > max)
+        {
+            SelectedChannels = "0";
+        }
+    }
+
     partial void OnSelectedBitrateChanged(string value) => OnPropertyChanged(nameof(TargetSummary));
     partial void OnSelectedChannelsChanged(string value) => OnPropertyChanged(nameof(TargetSummary));
     partial void OnSelectedSampleRateChanged(string value) => OnPropertyChanged(nameof(TargetSummary));
@@ -216,6 +250,11 @@ public partial class AudioViewModel : ObservableObject
 
         try
         {
+            // 【A2 修复】本批次已分配的输出路径集：不同目录的同名源（A\song.mp3 与
+            // B\song.mp3）在「原名」等规则下会生成相同路径，后一次编码带 -y 直接
+            // 覆盖前一次产物——静默丢失。与视频页 N3 修复保持同一做法。
+            var assignedOutputs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
             foreach (var item in Queue.ToList())
             {
                 if (_cts.IsCancellationRequested)
@@ -232,8 +271,9 @@ public partial class AudioViewModel : ObservableObject
 
                 // copy 沿用源后缀；重编码目标统一从 AudioPreset 取，避免两处映射漂移。
                 var ext = AudioPreset.ExtensionFor(preset.Codec) ?? Path.GetExtension(item.InputPath);
-                var outPath = OutputNaming.BuildOutputPath(NamingRule, item.InputPath, outputDir,
+                var candidate = OutputNaming.BuildOutputPath(NamingRule, item.InputPath, outputDir,
                     new OutputNamingContext(item.InputPath, "audio", preset.Codec, string.Empty, ext));
+                var outPath = OutputNaming.DedupeBatch(candidate, assignedOutputs);
 
                 var prog = new Progress<EncodeProgress>(p =>
                 {

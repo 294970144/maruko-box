@@ -148,6 +148,73 @@ if (args.Any(a => a.Equals("trim", StringComparison.OrdinalIgnoreCase)))
 {
     return await TrimSmokeAsync(args);
 }
+if (args.Any(a => a.Equals("audio-fix", StringComparison.OrdinalIgnoreCase)))
+{
+    return AudioFixRegression();
+}
+
+// ---------- 音频页三修复回归（A1 流映射 / A2 同名去重 / A3 声道约束） ----------
+static int AudioFixRegression()
+{
+    var fails = 0;
+    void Check(string name, bool ok, string? detail = null)
+    {
+        if (!ok) fails++;
+        Console.WriteLine($"  {(ok ? "PASS" : "FAIL")} {name}{(detail is null ? "" : $" — {detail}")}");
+    }
+
+    Console.WriteLine("=== A1: BuildAudioArguments 只映射音频流 ===");
+    var buildAudio = typeof(FfmpegService).GetMethod(
+        "BuildAudioArguments",
+        System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+    if (buildAudio is null)
+    {
+        Console.WriteLine("  FAIL 反射不到 BuildAudioArguments");
+        return 1;
+    }
+
+    string ArgsFor(string codec, int bitrate = 128, int channels = 2, int rate = 48000) =>
+        (string)buildAudio.Invoke(null, new object[] { "in.mp3", "out.m4a",
+            new AudioPreset { Codec = codec, BitrateKbps = bitrate, Channels = channels, SampleRate = rate } })!;
+
+    foreach (var codec in new[] { "aac", "mp3", "opus", "flac", "wma", "vorbis", "ac3", "eac3",
+                                  "mp2", "alac", "wav", "aiff", "wv", "tta", "copy" })
+    {
+        var a = ArgsFor(codec);
+        Check($"{codec}: 含 -map 0:a:0", a.Contains("-map 0:a:0", StringComparison.Ordinal));
+    }
+    var copyArgs = ArgsFor("copy");
+    Check("copy: 不下发 -ac/-ar/-b:a",
+        !copyArgs.Contains("-ac ", StringComparison.Ordinal) &&
+        !copyArgs.Contains("-ar ", StringComparison.Ordinal) &&
+        !copyArgs.Contains("-b:a", StringComparison.Ordinal));
+    var flacArgs = ArgsFor("flac");
+    Check("flac: 无损不下发 -b:a", !flacArgs.Contains("-b:a", StringComparison.Ordinal));
+
+    Console.WriteLine("=== A2: 批量同名输出去重 ===");
+    var assigned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    var p1 = OutputNaming.DedupeBatch(@"E:\out\song.mp3", assigned);
+    var p2 = OutputNaming.DedupeBatch(@"E:\out\song.mp3", assigned);
+    var p3 = OutputNaming.DedupeBatch(@"E:\out\SONG.MP3", assigned); // Windows 大小写不敏感
+    Check("同名首项原样", p1 == @"E:\out\song.mp3");
+    Check("同名第二项追号 _2", p2 == @"E:\out\song_2.mp3", p2);
+    // DedupeBatch 保留原路径大小写，仅按 OrdinalIgnoreCase 判重后追号
+    Check("大小写变体追号 _3", p3 == @"E:\out\SONG_3.MP3", p3);
+    Check("三项互不相同", new[] { p1, p2, p3 }.Distinct(StringComparer.OrdinalIgnoreCase).Count() == 3);
+
+    Console.WriteLine("=== A3: 声道上限映射与实测矩阵一致 ===");
+    foreach (var codec in new[] { "mp3", "wma", "mp2" })
+        Check($"{codec}: 上限 2", AudioPreset.MaxChannelsFor(codec) == 2);
+    foreach (var codec in new[] { "ac3", "eac3" })
+        Check($"{codec}: 上限 6", AudioPreset.MaxChannelsFor(codec) == 6);
+    foreach (var codec in new[] { "aac", "opus", "vorbis", "flac", "alac", "wav", "aiff", "wv", "tta" })
+        Check($"{codec}: 上限 8", AudioPreset.MaxChannelsFor(codec) == 8);
+    Check("copy: 上限 0（仅自动）", AudioPreset.MaxChannelsFor("copy") == 0);
+
+    Console.WriteLine($"=== 音频修复回归: {(fails == 0 ? "全部通过" : $"失败 {fails} 项")} ===");
+    Console.Out.Flush();
+    return fails == 0 ? 0 : 1;
+}
 
 // ---------- B1 回归：质量四档必须真正落地为不同 CRF/CQP（纯逻辑，不依赖 ffmpeg） ----------
 // v1.4.0 该四档在 GPU 路径下完全失效（只写 Quality 但 RateControl 仍 vbr，四档输出体积相同）。

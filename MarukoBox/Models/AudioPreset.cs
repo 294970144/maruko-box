@@ -71,4 +71,17 @@ public class AudioPreset
     /// </summary>
     public static bool IgnoresBitrate(string codec) => codec is
         "copy" or "flac" or "wav" or "aiff" or "alac" or "wv" or "tta";
+
+    /// <summary>
+    /// 编码器支持的最大声道数；用于界面动态约束可选声道，避免用户选了必然失败的组合。
+    /// 数值来自对内置 jellyfin-ffmpeg 7.1.1-5 的实测（mp3/wma/mp2 只认单声道与立体声，
+    /// ac3/eac3 支持到 5.1，其余支持到 7.1）。copy 不重编码，声道设置无意义，按 0 处理。
+    /// </summary>
+    public static int MaxChannelsFor(string codec) => codec switch
+    {
+        "mp3" or "wma" or "mp2" => 2,
+        "ac3" or "eac3" => 6,
+        "copy" => 0,
+        _ => 8
+    };
 }
