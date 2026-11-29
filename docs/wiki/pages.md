@@ -9,7 +9,7 @@
 | 视频编码 | `VideoPage` | `VideoViewModel` | 批量队列、编码参数、质量四档、实时进度、取消；「编码完成后」关机 / 休眠 / 退出；Auto 按硬件解析编码器并自适应面板 |
 | 裁剪 | `TrimPage` | `TrimViewModel` | 快速（拷贝码流）/ 精确（重编码），起点缩略图；参数顺序严格（`-ss` 前置于 `-i`，时长用 `-t`） |
 | 抽取 | `ExtractPage` | `ExtractViewModel` | 按流无损抽取（`-c copy`），后缀按编码选容器；含 `IsBusy` 并发守卫（v1.10.1 补齐） |
-| 音频 | `AudioPage` | `AudioViewModel` | 转码 aac / opus / flac / mp3，声道 / 采样率；输出目录回退到源目录（v1.10.1） |
+| 音频 | `AudioPage` | `AudioViewModel` | 转码 14 种目标格式（aac / mp3 / opus / wma / vorbis / ac3 / eac3 / mp2 / flac / alac / wav / aiff / wv / tta）+ 原样复制，声道 / 采样率；无损目标忽略码率；输出目录回退到源目录（v1.10.1） |
 | 封装 | `MuxPage` | `MuxViewModel` | 多输入无损合并（`-c copy`），MP4 加 faststart；队列去重大小写不敏感 |
 | 图片 | `ImagePage` | `ImageViewModel` | png / jpg / webp 互转；数值统一 `NumberBox`（v1.10.0），缩放留空 = 不缩放 |
 | 字幕 | `SubtitlePage` | `SubtitleViewModel` | 嵌入 + srt / ass / webvtt 互转；输出目录回退（v1.10.1） |

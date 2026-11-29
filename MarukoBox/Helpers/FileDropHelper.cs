@@ -34,7 +34,8 @@ public static class FileDropHelper
     /// <summary>纯音频格式。</summary>
     public static readonly string[] Audio =
     {
-        ".mp3", ".wav", ".aac", ".flac", ".m4a", ".ogg", ".opus", ".wma", ".aiff", ".aif", ".ape"
+        ".mp3", ".wav", ".aac", ".flac", ".m4a", ".ogg", ".opus", ".wma", ".aiff", ".aif", ".ape",
+        ".wv", ".tta", ".ac3", ".eac3", ".mp2"
     };
 
     /// <summary>字幕格式（外挂 / 可转换）。</summary>

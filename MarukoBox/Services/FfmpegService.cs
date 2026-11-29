@@ -1471,34 +1471,24 @@ public class FfmpegService : IFfmpegService
     {
         var sb = new StringBuilder($"-i \"{input}\" ");
 
-        switch (p.Codec)
+        var encoder = AudioPreset.EncoderFor(p.Codec);
+        if (encoder is null)
         {
-            case "aac":
-                sb.Append("-c:a aac ");
-                if (p.BitrateKbps > 0) sb.Append($"-b:a {p.BitrateKbps}k ");
-                break;
-
-            case "opus":
-                sb.Append("-c:a libopus ");
-                if (p.BitrateKbps > 0) sb.Append($"-b:a {p.BitrateKbps}k ");
-                break;
-
-            case "flac":
-                sb.Append("-c:a flac ");
-                break;
-
-            case "mp3":
-                sb.Append("-c:a libmp3lame ");
-                if (p.BitrateKbps > 0) sb.Append($"-b:a {p.BitrateKbps}k ");
-                break;
-
-            default:
-                sb.Append("-c:a copy ");
-                break;
+            // 复制原流：-ac/-ar 与 -c copy 冲突（ffmpeg 会报错或被忽略），一律不下发。
+            sb.Append("-c:a copy ");
         }
+        else
+        {
+            sb.Append($"-c:a {encoder} ");
+            // 无损编码器没有码率概念，传 -b:a 只会得到无效参数。
+            if (p.BitrateKbps > 0 && !AudioPreset.IgnoresBitrate(p.Codec))
+            {
+                sb.Append($"-b:a {p.BitrateKbps}k ");
+            }
 
-        if (p.Channels > 0) sb.Append($"-ac {p.Channels} ");
-        if (p.SampleRate > 0) sb.Append($"-ar {p.SampleRate} ");
+            if (p.Channels > 0) sb.Append($"-ac {p.Channels} ");
+            if (p.SampleRate > 0) sb.Append($"-ar {p.SampleRate} ");
+        }
 
         sb.Append($"-y \"{output}\"");
         return sb.ToString();

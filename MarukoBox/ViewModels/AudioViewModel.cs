@@ -44,8 +44,18 @@ public partial class AudioViewModel : ObservableObject
         new() { Value = "copy", Name = "复制（不重编码）" },
         new() { Value = "aac", Name = "AAC" },
         new() { Value = "opus", Name = "Opus" },
+        new() { Value = "mp3", Name = "MP3（LAME）" },
+        new() { Value = "wma", Name = "WMA" },
+        new() { Value = "vorbis", Name = "Ogg Vorbis" },
+        new() { Value = "ac3", Name = "AC3（杜比）" },
+        new() { Value = "eac3", Name = "E-AC3（杜比）" },
+        new() { Value = "mp2", Name = "MP2" },
         new() { Value = "flac", Name = "FLAC（无损）" },
-        new() { Value = "mp3", Name = "MP3（LAME）" }
+        new() { Value = "alac", Name = "ALAC（Apple 无损）" },
+        new() { Value = "wav", Name = "WAV（PCM 16-bit 无损）" },
+        new() { Value = "aiff", Name = "AIFF（PCM 16-bit 无损）" },
+        new() { Value = "wv", Name = "WavPack（无损）" },
+        new() { Value = "tta", Name = "TTA（无损）" }
     };
 
     public ObservableCollection<OptionEntry> BitrateOptions { get; } = new()
@@ -99,7 +109,10 @@ public partial class AudioViewModel : ObservableObject
         {
             var codec = CodecOptions.FirstOrDefault(o => o.Value == SelectedCodec)?.Name ?? SelectedCodec;
             var parts = new List<string> { codec };
-            if (SelectedBitrate != "0") parts.Add(SelectedBitrate + " kbps");
+            if (SelectedBitrate != "0" && !AudioPreset.IgnoresBitrate(SelectedCodec))
+            {
+                parts.Add(SelectedBitrate + " kbps");
+            }
             var ch = ChannelOptions.FirstOrDefault(o => o.Value == SelectedChannels)?.Name;
             if (SelectedChannels != "0" && ch is not null) parts.Add(ch);
             if (SelectedSampleRate != "0") parts.Add(SelectedSampleRate + " Hz");
@@ -217,14 +230,8 @@ public partial class AudioViewModel : ObservableObject
                 item.Percent = 0;
                 current = item;
 
-                var ext = preset.Codec switch
-                {
-                    "aac" => ".m4a",
-                    "opus" => ".opus",
-                    "flac" => ".flac",
-                    "mp3" => ".mp3",
-                    _ => Path.GetExtension(item.InputPath)
-                };
+                // copy 沿用源后缀；重编码目标统一从 AudioPreset 取，避免两处映射漂移。
+                var ext = AudioPreset.ExtensionFor(preset.Codec) ?? Path.GetExtension(item.InputPath);
                 var outPath = OutputNaming.BuildOutputPath(NamingRule, item.InputPath, outputDir,
                     new OutputNamingContext(item.InputPath, "audio", preset.Codec, string.Empty, ext));
 
