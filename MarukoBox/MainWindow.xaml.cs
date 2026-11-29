@@ -141,6 +141,31 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// 点击「发现新版本」系统通知：提到前台 → 导航到设置页 → 触发「检查更新」
+    /// 走既有的检查流程与「发现新版本」确认弹窗（不复制弹窗逻辑）。
+    /// </summary>
+    public void OpenUpdateFromNotification()
+    {
+        BringToForeground();
+        try
+        {
+            if (_settingsItem is null)
+            {
+                return;
+            }
+
+            FeatureList.SelectedItem = null;
+            SystemList.SelectedItem = _settingsItem;
+            // NavigateFromNavList 同步完成导航，此处 ContentFrame.Content 已是 SettingsPage。
+            (ContentFrame.Content as SettingsPage)?.ViewModel.CheckUpdateCommand.Execute(null);
+        }
+        catch (Exception ex)
+        {
+            App.LogCrash(ex, "MainWindow.OpenUpdateFromNotification");
+        }
+    }
+
     /// <summary>窗口最小宽度（三列布局的可用地：左 200 + 中 300 + 右 220 + 间距与内边距）。</summary>
     private const int MinWindowWidth = 1000;
 

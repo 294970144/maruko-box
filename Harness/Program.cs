@@ -152,6 +152,41 @@ if (args.Any(a => a.Equals("audio-fix", StringComparison.OrdinalIgnoreCase)))
 {
     return AudioFixRegression();
 }
+if (args.Any(a => a.Equals("update-notify", StringComparison.OrdinalIgnoreCase)))
+{
+    return UpdateNotifyRegression();
+}
+
+// ---------- 「检测到新版本」通知节流策略回归（纯逻辑） ----------
+static int UpdateNotifyRegression()
+{
+    var fails = 0;
+    void Check(string name, bool ok, string? detail = null)
+    {
+        if (!ok) fails++;
+        Console.WriteLine($"  {(ok ? "PASS" : "FAIL")} {name}{(detail is null ? "" : $" — {detail}")}");
+    }
+
+    Console.WriteLine("=== 更新通知节流（同一版本最多 3 次）===");
+    var (n1, t1, c1) = UpdateNotificationPolicy.Evaluate("", 0, "v1.11.0");
+    Check("首次：通知，计数 1", n1 && t1 == "v1.11.0" && c1 == 1);
+    var (n2, _, c2) = UpdateNotificationPolicy.Evaluate("v1.11.0", 1, "v1.11.0");
+    Check("第二次：通知，计数 2", n2 && c2 == 2);
+    var (n3, _, c3) = UpdateNotificationPolicy.Evaluate("v1.11.0", 2, "v1.11.0");
+    Check("第三次：通知，计数 3", n3 && c3 == 3);
+    var (n4, _, c4) = UpdateNotificationPolicy.Evaluate("v1.11.0", 3, "v1.11.0");
+    Check("第四次：不通知，仍为 3", !n4 && c4 == 3);
+    var (n5, t5, c5) = UpdateNotificationPolicy.Evaluate("v1.11.0", 3, "v1.12.0");
+    Check("换新版本：重新计数为 1", n5 && t5 == "v1.12.0" && c5 == 1);
+    var (n6, _, c6) = UpdateNotificationPolicy.Evaluate("V1.11.0", 3, "v1.11.0");
+    Check("tag 大小写不敏感：仍视为同版本", !n6 && c6 == 3);
+    var (n7, _, c7) = UpdateNotificationPolicy.Evaluate("v1.11.0", -5, "v1.11.0");
+    Check("异常负数计数：归零后通知", n7 && c7 == 1);
+
+    Console.WriteLine($"=== 更新通知节流: {(fails == 0 ? "全部通过" : $"失败 {fails} 项")} ===");
+    Console.Out.Flush();
+    return fails == 0 ? 0 : 1;
+}
 
 // ---------- 音频页三修复回归（A1 流映射 / A2 同名去重 / A3 声道约束） ----------
 static int AudioFixRegression()

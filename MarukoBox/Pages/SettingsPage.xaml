@@ -119,7 +119,7 @@
                                               OnContent="" OffContent=""
                                               MinWidth="0" Margin="0" />
                                 <FontIcon Glyph="&#xE946;" FontSize="12" VerticalAlignment="Center"
-                                          ToolTipService.ToolTip="启动时自动静默检查一次是否有新版本（仅提示，不会自动下载）。发现新版时在左侧「设置」导航项显示圆点徽标。关闭后仍可随时手动检查。" />
+                                          ToolTipService.ToolTip="启动时自动静默检查一次是否有新版本（仅提示，不会自动下载）。发现新版时在左侧「设置」导航项显示圆点徽标；若系统通知已开启，还会弹一条通知（同一版本最多 3 次）。关闭后仍可随时手动检查。" />
                             </StackPanel>
                         </Grid>
 
@@ -135,7 +135,7 @@
                                         VerticalAlignment="Center">
                                 <TextBlock Text="系统通知" Opacity="0.8" VerticalAlignment="Center" />
                                 <FontIcon Glyph="&#xE946;" FontSize="12" VerticalAlignment="Center"
-                                          ToolTipService.ToolTip="开启后，媒体转码批量完成等事件推送 Windows 系统通知（Toast）。关闭则完全不发送，且不影响其他功能。开关即时生效、自动保存。" />
+                                          ToolTipService.ToolTip="开启后，媒体转码批量完成、启动时发现新版本会推送 Windows 系统通知（Toast）。同一版本最多提醒 3 次。关闭则完全不发送，且不影响其他功能。开关即时生效、自动保存。" />
                             </StackPanel>
 
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8"

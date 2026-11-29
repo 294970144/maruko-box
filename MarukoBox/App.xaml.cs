@@ -322,6 +322,29 @@ public partial class App : Application
             PendingUpdateTag = latest.Tag;
             LogInfo($"启动检查更新：发现新版本 {latest.Tag}，已点亮设置导航徽标");
             RunOnUiThread(() => (Window as MainWindow)?.SetUpdateAvailable(true));
+
+            // 【新版通知】同一版本最多推送 3 次；仅在通知成功提交给系统后才累加计数，
+            // 避免通道不可用 / 开关关闭时白耗配额。失败完全静默，不影响徽标提示。
+            var decision = UpdateNotificationPolicy.Evaluate(
+                config.NotifiedUpdateTag, config.NotifiedUpdateCount, latest.Tag);
+            if (!decision.ShouldNotify)
+            {
+                LogInfo($"启动检查更新：{latest.Tag} 已通知 {decision.Count} 次，跳过系统通知");
+                return;
+            }
+
+            var result = await NotificationService.ShowUpdateAvailableAsync(latest.Tag);
+            if (result == NotificationSendResult.Submitted)
+            {
+                config.NotifiedUpdateTag = decision.Tag;
+                config.NotifiedUpdateCount = decision.Count;
+                AppServices.Config.Save(config);
+                LogInfo($"启动检查更新：已推送 {latest.Tag} 新版通知（第 {decision.Count} 次）");
+            }
+            else
+            {
+                LogInfo($"启动检查更新：新版通知未提交（{result}），本次不计入配额");
+            }
         }
         catch (Exception ex)
         {

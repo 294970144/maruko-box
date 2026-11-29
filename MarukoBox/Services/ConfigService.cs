@@ -151,6 +151,15 @@ public class AppConfig
     public bool NotificationsEnabled { get; set; } = true;
 
     /// <summary>
+    /// 最近一次已通知过的新版本 tag，与 <see cref="NotifiedUpdateCount"/> 配套：
+    /// 同一版本最多推送 3 次系统通知，换版本后重新计数。
+    /// </summary>
+    public string NotifiedUpdateTag { get; set; } = string.Empty;
+
+    /// <summary>当前 <see cref="NotifiedUpdateTag"/> 已推送的通知次数。</summary>
+    public int NotifiedUpdateCount { get; set; }
+
+    /// <summary>
     /// 左侧导航窗格的展开宽度（px，Expanded 态）。拖拽分隔条调整；即改即存。
     /// </summary>
     /// <remarks>

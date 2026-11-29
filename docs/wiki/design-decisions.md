@@ -67,6 +67,13 @@
 | **N16-2** | 与根网格「窗格拖拽调宽」热区冲突 | 两者都吃指针事件 | Grip 在窗格内部、远离右缘 6px 热区；Grip `PointerPressed` 置 `e.Handled=true` 阻止冒泡到根网格，根网格只在 `IsNearPaneEdge` 时响应，互不抢占 |
 | **N16-3** | 顺序需「保持习惯」门控 | 顺序属用户习惯，应随「保持习惯」开关 | 仅当 `AppConfig.RememberLastSession` 开启才在 `PersistNavOrder` 写 session；关闭时本次会话可调、退出不记，下次启动回落默认。设置/关于（`IsFixed=true`）固定不参与重排且不写入顺序。设置页「导航顺序自定义」卡片提供「恢复默认导航顺序」按钮（`ResetNavOrderCommand` → `MainWindow.ResetNavOrderToDefault`） |
 
+## 系统通知（续）
+
+| ID | 现象 | 根因 | 对策 |
+|----|------|------|------|
+| **N-Update** | 启动自动检查发现新版只点亮「设置」徽标，后台/最小化时看不到 | `RunStartupUpdateCheckAsync` 只改 UI 徽标，通知服务原本只有「任务完成」一种 | 复用 `NotificationService.ShowAsync` 加激活参数（`action=update`、`tag`）：发现新版时弹通知（受「系统通知」总开关 + `AutoCheckUpdates` 双重门控）；点击通知 → `MainWindow.OpenUpdateFromNotification()` 提到前台、选中「设置」项导航、执行 `SettingsViewModel.CheckUpdateCommand` 走既有「发现新版本」弹窗——不复制弹窗逻辑 |
+| **N-Update-2** | 用户不立即升级时每次启动都弹同一版本通知 | 无节流 | `UpdateNotificationPolicy.Evaluate`：同一 tag 最多 3 次（大小写不敏感），换版本重新计数；状态存 `AppConfig.NotifiedUpdateTag` / `NotifiedUpdateCount`。**仅在通知结果为 `Submitted` 时才写回计数**，通道不可用/开关关闭不白耗配额。注意 `AppNotificationActivatedEventArgs.Arguments` 是 `IDictionary<string,string>`，不是字符串 |
+
 ## 安全与脱敏
 
 - **路径脱敏**：日志中路径统一替换为 `<path>`。

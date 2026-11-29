@@ -186,11 +186,33 @@ public static class NotificationService
         }
     }
 
+    // 通知激活参数：点击「发现新版本」通知时，OnNotificationInvoked 据此打开设置页并弹窗。
+    private const string ActionKey = "action";
+    private const string UpdateAction = "update";
+    private const string TagKey = "tag";
+
+    /// <summary>内部参数值，供 OnNotificationInvoked 识别通知类型（WinRT 传的是键值对字典）。</summary>
+    public static bool IsUpdateActivation(System.Collections.Generic.IDictionary<string, string>? arguments) =>
+        arguments is not null &&
+        arguments.TryGetValue(ActionKey, out var value) &&
+        string.Equals(value, UpdateAction, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// 显示一条「检测到新版本」通知，点击后打开设置页并弹出现有的「发现新版本」确认框。
+    /// </summary>
+    public static Task<NotificationSendResult> ShowUpdateAvailableAsync(string versionTag) =>
+        ShowAsync("发现新版本",
+            $"MarukoBox {versionTag} 已发布，点击打开设置查看更新。",
+            versionTag);
+
     /// <summary>
     /// 显示一条「任务完成」通知。未成功注册时静默跳过。
     /// 内部经 <see cref="App.RunOnUiThread"/> 封送，可安全地在后台完成回调中调用。
     /// </summary>
-    public static Task<NotificationSendResult> ShowTaskCompletedAsync(string title, string message)
+    public static Task<NotificationSendResult> ShowTaskCompletedAsync(string title, string message) =>
+        ShowAsync(title, message, versionTag: null);
+
+    private static Task<NotificationSendResult> ShowAsync(string title, string message, string? versionTag)
     {
         if (!IsAvailable || !Enabled)
         {
@@ -205,10 +227,15 @@ public static class NotificationService
         {
             try
             {
-                var toast = new AppNotificationBuilder()
+                var builder = new AppNotificationBuilder()
                     .AddText(title)
-                    .AddText(message)
-                    .BuildNotification();
+                    .AddText(message);
+                if (!string.IsNullOrEmpty(versionTag))
+                {
+                    builder.AddArgument(ActionKey, UpdateAction);
+                    builder.AddArgument(TagKey, versionTag);
+                }
+                var toast = builder.BuildNotification();
                 AppNotificationManager.Default.Show(toast);
                 completion.TrySetResult(NotificationSendResultPolicy.Resolve(
                     available: true, queued: true, showSucceeded: true));
@@ -246,12 +273,21 @@ public static class NotificationService
 
     private static void OnNotificationInvoked(AppNotificationManager sender, AppNotificationActivatedEventArgs args)
     {
-        // 点击通知：把应用提到前台（本次通知无需解析激活参数）。
+        // 点击通知：先把应用提到前台；「发现新版本」通知再打开设置页并弹出确认框。
+        var isUpdate = IsUpdateActivation(args.Arguments);
         App.RunOnUiThread(() =>
         {
             try
             {
-                (App.Window as MainWindow)?.BringToForeground();
+                var window = App.Window as MainWindow;
+                if (isUpdate)
+                {
+                    window?.OpenUpdateFromNotification();
+                }
+                else
+                {
+                    window?.BringToForeground();
+                }
             }
             catch (Exception ex)
             {
@@ -266,7 +302,10 @@ public static class NotificationService
     public static bool IsAvailable => false;
     public static void Initialize() { }
     public static void Uninitialize() { }
+    public static bool IsUpdateActivation(System.Collections.Generic.IDictionary<string, string>? arguments) => false;
     public static Task<NotificationSendResult> ShowTaskCompletedAsync(string title, string message) =>
+        Task.FromResult(NotificationSendResult.NotReady);
+    public static Task<NotificationSendResult> ShowUpdateAvailableAsync(string versionTag) =>
         Task.FromResult(NotificationSendResult.NotReady);
 #endif
 }
