@@ -115,8 +115,8 @@ public class AppConfig
     /// <summary>多 GPU 时使用的设备序号（0 = 自动/第一张）。</summary>
     public int GpuDevice { get; set; }
 
-    /// <summary>用户级别：default（普通/默认/小白）/ expert（高级/高手）/ developer（专家/程序员）。
-    /// 控制各页面控件显示的详细程度，切换后重启生效。</summary>
+    /// <summary>用户级别：expert（高级）/ developer（专家）。
+    /// 控制各页面控件显示的详细程度，切换后重启生效。老配置的 "default" 读取时迁移到 expert。</summary>
     public string UserLevel { get; set; } = "expert";
 
     /// <summary>

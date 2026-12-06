@@ -165,7 +165,11 @@ public sealed class MuxKindToBrush : IValueConverter
 /// 按用户级别控制控件可见性：当前级别 ≥ ConverterParameter 指定的最低级别时显示。
 /// value 绑定当前 <see cref="UserLevel"/>（枚举或字符串代码均可）；
 /// parameter 为所需最低级别（Expert / Developer，大小写不敏感）。
-/// 例：ConverterParameter='Expert' 表示高级及以上可见（移除普通档后即全部可见）。
+/// <para>
+/// 【防呆】Expert 现为最低档（=0），传 'Expert' 会让所有档位恒为 Visible——
+/// 等价于不设可见性，是无意义的死条件。只有 'Developer' 才是有效的分档参数。
+/// 若将来新增档位，请重新审视：新最低档会让哪些 'Expert' 绑定变成死条件。
+/// </para>
 /// </summary>
 public sealed class UserLevelToVisibility : IValueConverter
 {

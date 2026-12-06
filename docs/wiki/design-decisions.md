@@ -84,6 +84,8 @@
 ## 用户级别
 
 - **v1.12.0 移除「普通」（Default）档**：只保留「高级 / 专家」两档。枚举重编号 `Expert=0` / `Developer=1`，使 `default(UserLevel)` 自然落到最低档；老配置 `default` 经 `UserLevels.Parse` 平滑迁移到 Expert，`DisplayToCode("普通"/"默认")` 也回落 expert，避免老用户落到未定义枚举值。连根清理「普通」档专属逻辑：质量档四档（`QualityPresets` 模型 + VideoPage 面板 + SessionState 字段 + Harness B1 断言）、精简编码器分支、`UserLevelEqualsToVisibility` 转换器。`EncodeSettings` 默认值（cqp/crf/22）不受影响。
+- **两档差异（当前权威清单）**：`UserLevelToVisibility` 用 `current >= required`，Expert=0 是最低档 → `ConverterParameter='Expert'` 恒为 Visible（死条件，已全部移除）。真正仅专家可见的只有 3 处：VideoPage 的 CPU 自定义 ffmpeg 参数（分隔线 + 输入框，XAML `ConverterParameter='Developer'`）、SettingsPage 的系统通知测试卡片（同）、SettingsViewModel 的 ffmpeg 版本强装列表（`UserLevel == Developer && 有版本`）。其余控件（码率控制 / CQP / Preset / Profile / Tune / 音轨字幕 / 声道采样率 / ffmpeg 路径 / 多 GPU 序号）两档均可见。改档位枚举或拆分粒度时须同步这 3 处。
+- **防呆**：`UserLevelToVisibility` 注释明确「最低档参数恒真」陷阱；未来新增档位时重新审视哪些绑定会退化成死条件。
 
 ## 安全与脱敏
 

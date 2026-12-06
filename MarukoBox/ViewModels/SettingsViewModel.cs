@@ -1296,6 +1296,9 @@ public partial class SettingsViewModel : ObservableObject
                 var offer = _update.ShouldOfferFfmpegUpdate(GpuInfo, r.Tag);
                 FfmpegReleaseRows.Add(new FfmpegReleaseRow(r, offer, InstallFfmpegRowCommand));
             }
+            // 【档位分档点】当前仅 3 处「仅专家可见」：本判断、VideoPage 的 CPU 自定义参数
+            // （ConverterParameter='Developer'）、SettingsPage 的系统通知测试卡片（同）。
+            // 调整档位枚举或拆分粒度时须三处同步；其余控件两档均可见，勿再引入 'Expert' 死条件。
             IsFfmpegListVisible = UserLevel == UserLevel.Developer && FfmpegReleaseRows.Count > 0;
         }
         catch (Exception ex)

@@ -114,9 +114,8 @@
                     <StackPanel Spacing="12">
                         <TextBlock Text="GPU 编码参数" Style="{StaticResource BodyStrongTextBlockStyle}" />
 
-                        <!-- 码率控制（高手及以上） -->
-                        <StackPanel Spacing="6"
-                                    Visibility="{x:Bind ViewModel.UserLevel, Mode=OneWay, Converter={StaticResource UserLevelToVisibility}, ConverterParameter='Expert'}">
+                        <!-- 码率控制 -->
+                        <StackPanel Spacing="6">
                             <TextBlock Text="码率控制" Opacity="0.8" />
                             <ComboBox ItemsSource="{x:Bind ViewModel.RateControlOptions, Mode=OneWay}"
                                       DisplayMemberPath="Name" SelectedValuePath="Value"
@@ -124,9 +123,8 @@
                                       HorizontalAlignment="Stretch" />
                         </StackPanel>
 
-                        <!-- 弱分隔线（可见性随相邻组，普通级单字段时不显示） -->
-                        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"
-                                Visibility="{x:Bind ViewModel.UserLevel, Mode=OneWay, Converter={StaticResource UserLevelToVisibility}, ConverterParameter='Expert'}" />
+                        <!-- 弱分隔线 -->
+                        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"/>
 
                         <!-- CQP：恒定质量 -->
                         <StackPanel Spacing="6"
@@ -136,12 +134,10 @@
                                        Minimum="0" Maximum="51" SmallChange="1" SpinButtonPlacementMode="Compact" />
                         </StackPanel>
 
-                        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"
-                                Visibility="{x:Bind ViewModel.UserLevel, Mode=OneWay, Converter={StaticResource UserLevelToVisibility}, ConverterParameter='Expert'}" />
+                        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"/>
 
-                        <!-- 码率类（高手及以上） -->
-                        <StackPanel Spacing="6"
-                                    Visibility="{x:Bind ViewModel.UserLevel, Mode=OneWay, Converter={StaticResource UserLevelToVisibility}, ConverterParameter='Expert'}">
+                        <!-- 码率类 -->
+                        <StackPanel Spacing="6">
                             <StackPanel Spacing="6"
                                         Visibility="{x:Bind ViewModel.ShowGpuBitrate, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
                                 <TextBlock Text="目标码率 (kbps)" Opacity="0.8" />
@@ -156,21 +152,17 @@
                             </StackPanel>
                         </StackPanel>
 
-                        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"
-                                Visibility="{x:Bind ViewModel.UserLevel, Mode=OneWay, Converter={StaticResource UserLevelToVisibility}, ConverterParameter='Expert'}" />
+                        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"/>
 
-                        <StackPanel Spacing="6"
-                                    Visibility="{x:Bind ViewModel.UserLevel, Mode=OneWay, Converter={StaticResource UserLevelToVisibility}, ConverterParameter='Expert'}">
+                        <StackPanel Spacing="6">
                             <TextBlock Text="Preset (p1~p7)" Opacity="0.8" />
                             <NumberBox Value="{x:Bind ViewModel.Settings.GpuPreset, Mode=TwoWay}"
                                        Minimum="1" Maximum="7" SmallChange="1" SpinButtonPlacementMode="Compact" Width="160" />
                         </StackPanel>
 
-                        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"
-                                Visibility="{x:Bind ViewModel.UserLevel, Mode=OneWay, Converter={StaticResource UserLevelToVisibility}, ConverterParameter='Expert'}" />
+                        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"/>
 
-                        <StackPanel Spacing="6"
-                                    Visibility="{x:Bind ViewModel.UserLevel, Mode=OneWay, Converter={StaticResource UserLevelToVisibility}, ConverterParameter='Expert'}">
+                        <StackPanel Spacing="6">
                             <TextBlock Text="Profile" Opacity="0.8" />
                             <ComboBox ItemsSource="{x:Bind ViewModel.ProfileOptions, Mode=OneWay}"
                                       DisplayMemberPath="Name" SelectedValuePath="Value"
@@ -178,11 +170,9 @@
                                       Width="160" HorizontalAlignment="Left" />
                         </StackPanel>
 
-                        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"
-                                Visibility="{x:Bind ViewModel.UserLevel, Mode=OneWay, Converter={StaticResource UserLevelToVisibility}, ConverterParameter='Expert'}" />
+                        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"/>
 
-                        <StackPanel Spacing="6"
-                                    Visibility="{x:Bind ViewModel.UserLevel, Mode=OneWay, Converter={StaticResource UserLevelToVisibility}, ConverterParameter='Expert'}">
+                        <StackPanel Spacing="6">
                             <TextBlock Text="Tune" Opacity="0.8" />
                             <ComboBox ItemsSource="{x:Bind ViewModel.GpuTuneOptions, Mode=OneWay}"
                                       SelectedItem="{x:Bind ViewModel.SelectedGpuTune, Mode=TwoWay}"
@@ -200,8 +190,7 @@
                     <StackPanel Spacing="12">
                         <TextBlock Text="CPU 编码参数" Style="{StaticResource BodyStrongTextBlockStyle}" />
 
-                    <StackPanel Spacing="6"
-                                Visibility="{x:Bind ViewModel.UserLevel, Mode=OneWay, Converter={StaticResource UserLevelToVisibility}, ConverterParameter='Expert'}">
+                    <StackPanel Spacing="6">
                         <TextBlock Text="模式" Opacity="0.8" />
                         <ComboBox ItemsSource="{x:Bind ViewModel.CpuModeOptions, Mode=OneWay}"
                                   DisplayMemberPath="Name" SelectedValuePath="Value"
@@ -209,8 +198,7 @@
                                   HorizontalAlignment="Stretch" />
                     </StackPanel>
 
-                    <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"
-                            Visibility="{x:Bind ViewModel.UserLevel, Mode=OneWay, Converter={StaticResource UserLevelToVisibility}, ConverterParameter='Expert'}" />
+                    <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"/>
 
                     <StackPanel Spacing="6"
                                 Visibility="{x:Bind ViewModel.ShowCpuCrf, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
@@ -219,11 +207,9 @@
                                    Minimum="0" Maximum="51" SmallChange="1" SpinButtonPlacementMode="Compact" />
                     </StackPanel>
 
-                    <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"
-                            Visibility="{x:Bind ViewModel.UserLevel, Mode=OneWay, Converter={StaticResource UserLevelToVisibility}, ConverterParameter='Expert'}" />
+                    <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"/>
 
-                    <StackPanel Spacing="6"
-                                Visibility="{x:Bind ViewModel.UserLevel, Mode=OneWay, Converter={StaticResource UserLevelToVisibility}, ConverterParameter='Expert'}">
+                    <StackPanel Spacing="6">
                         <StackPanel Spacing="6"
                                     Visibility="{x:Bind ViewModel.ShowCpuBitrate, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
                             <TextBlock Text="码率 (kbps)" Opacity="0.8" />
@@ -232,11 +218,9 @@
                         </StackPanel>
                     </StackPanel>
 
-                    <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"
-                            Visibility="{x:Bind ViewModel.UserLevel, Mode=OneWay, Converter={StaticResource UserLevelToVisibility}, ConverterParameter='Expert'}" />
+                    <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"/>
 
-                    <StackPanel Spacing="6"
-                                Visibility="{x:Bind ViewModel.UserLevel, Mode=OneWay, Converter={StaticResource UserLevelToVisibility}, ConverterParameter='Expert'}">
+                    <StackPanel Spacing="6">
                         <TextBlock Text="Preset" Opacity="0.8" />
                         <ComboBox ItemsSource="{x:Bind ViewModel.CpuPresetOptions, Mode=OneWay}"
                                   SelectedItem="{x:Bind ViewModel.SelectedCpuPreset, Mode=TwoWay}"
@@ -284,9 +268,8 @@
                                       Width="160" HorizontalAlignment="Left" />
                         </StackPanel>
 
-                        <!-- 音轨/字幕（高手及以上） -->
-                        <StackPanel Spacing="6"
-                                    Visibility="{x:Bind ViewModel.UserLevel, Mode=OneWay, Converter={StaticResource UserLevelToVisibility}, ConverterParameter='Expert'}">
+                        <!-- 音轨/字幕 -->
+                        <StackPanel Spacing="6">
                             <TextBlock Text="音轨" Opacity="0.8" />
                             <ComboBox ItemsSource="{x:Bind ViewModel.AudioOptions, Mode=OneWay}"
                                       DisplayMemberPath="Name" SelectedValuePath="Value"
@@ -294,8 +277,7 @@
                                       HorizontalAlignment="Stretch" />
                         </StackPanel>
 
-                        <StackPanel Spacing="6"
-                                    Visibility="{x:Bind ViewModel.UserLevel, Mode=OneWay, Converter={StaticResource UserLevelToVisibility}, ConverterParameter='Expert'}">
+                        <StackPanel Spacing="6">
                             <TextBlock Text="字幕" Opacity="0.8" />
                             <ComboBox ItemsSource="{x:Bind ViewModel.SubtitleOptions, Mode=OneWay}"
                                       DisplayMemberPath="Name" SelectedValuePath="Value"

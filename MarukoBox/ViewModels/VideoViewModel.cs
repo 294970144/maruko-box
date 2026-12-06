@@ -28,10 +28,7 @@ public partial class VideoViewModel : ObservableObject
     /// <summary>当前用户级别（控制界面控件显示范围；重启生效）。</summary>
     public UserLevel UserLevel { get; } = UserLevels.Parse(AppServices.Config.Load().UserLevel);
 
-    /// <summary>
-    /// 编码器下拉选项：默认（小白）级别只保留 自动/NVENC/x264 三项，
-    /// 高手及以上显示全部（含 AMF/QSV/NVENC H.264/x265）。构造函数中初始化。
-    /// </summary>
+    /// <summary>编码器下拉选项（全部 7 项，构造函数中初始化；两档均可见）。</summary>
     public ObservableCollection<EncoderOption> EncoderOptions { get; }
 
     public ObservableCollection<OptionEntry> RateControlOptions { get; } = new()

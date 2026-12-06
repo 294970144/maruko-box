@@ -123,8 +123,8 @@
                             </StackPanel>
                         </Grid>
 
-                        <!-- 系统通知开关（即改即存，非专家专属）：关闭后应用完全不发送 Toast；
-                             可在下方「系统通知测试」卡片（专家）验证通道与开关行为 -->
+                        <!-- 系统通知开关（即改即存，所有档位可用）：关闭后应用完全不发送 Toast；
+                             可在下方「系统通知测试」卡片（仅专家）验证通道与开关行为 -->
                         <Grid ColumnSpacing="12" Margin="0,8,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -161,11 +161,11 @@
                     </StackPanel>
                 </Border>
 
-                <!-- 系统通知测试（专家专属）：检查通知调用是否提交给 Windows -->
+                <!-- 系统通知测试（仅专家）：检查通知调用是否提交给 Windows -->
                 <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                         BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                         BorderThickness="1" CornerRadius="8" Padding="16"
-                        Visibility="{x:Bind ViewModel.UserLevel, Mode=OneWay, Converter={StaticResource UserLevelToVisibility}, ConverterParameter='Expert'}">
+                        Visibility="{x:Bind ViewModel.UserLevel, Mode=OneWay, Converter={StaticResource UserLevelToVisibility}, ConverterParameter='Developer'}">
                     <StackPanel Spacing="10">
                         <TextBlock Text="系统通知测试" Style="{StaticResource BodyStrongTextBlockStyle}" />
                         <TextBlock Text="检查应用能否将测试通知提交给 Windows；实际显示受系统通知设置影响。"
@@ -280,11 +280,10 @@
                 <!-- ═══════════ 分组二：编码核心配置 ═══════════ -->
                 <TextBlock Text="编码核心配置" Style="{StaticResource SettingsGroupTitle}" />
 
-                <!-- ffmpeg 路径（高级及以上；默认级别直接使用内置 ffmpeg，无需配置） -->
+                <!-- ffmpeg 路径（留空即用内置 ffmpeg；两档均可见） -->
                 <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                         BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                        BorderThickness="1" CornerRadius="8" Padding="16"
-                        Visibility="{x:Bind ViewModel.UserLevel, Mode=OneWay, Converter={StaticResource UserLevelToVisibility}, ConverterParameter='Expert'}">
+                        BorderThickness="1" CornerRadius="8" Padding="16">
                     <StackPanel Spacing="10">
                         <TextBlock Text="ffmpeg.exe 路径" Style="{StaticResource BodyStrongTextBlockStyle}" />
                         <Grid ColumnSpacing="8">
@@ -330,8 +329,7 @@
                                       HorizontalAlignment="Stretch" />
                         </StackPanel>
 
-                        <StackPanel Spacing="6"
-                                    Visibility="{x:Bind ViewModel.UserLevel, Mode=OneWay, Converter={StaticResource UserLevelToVisibility}, ConverterParameter='Expert'}">
+                        <StackPanel Spacing="6">
                             <TextBlock Text="多 GPU 设备序号（0 = 自动；仅 NVIDIA NVENC 生效）" Opacity="0.8" />
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <NumberBox Value="{x:Bind ViewModel.GpuDevice, Mode=TwoWay}"
