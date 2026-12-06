@@ -5,7 +5,7 @@ using MarukoBox.Services;
 namespace MarukoBox.Models;
 
 /// <summary>
-/// 「程序员」专列 ffmpeg 版本列表的 UI 行模型。
+/// 「专家」专列 ffmpeg 版本列表的 UI 行模型。
 /// 由 SettingsViewModel 在拉取 GitHub 全部 release 后构建；用于绑定到 ListView。
 /// </summary>
 public sealed partial class FfmpegReleaseRow : ObservableObject
@@ -27,7 +27,7 @@ public sealed partial class FfmpegReleaseRow : ObservableObject
 
     /// <summary>
     /// 是否通过本机驱动兼容性门槛（8.x 需驱动 ≥610）。
-    /// 程序员用户被允许跳过此限制强制安装——因此 IsCompatible=false 时按钮仍可点。
+    /// 专家用户被允许跳过此限制强制安装——因此 IsCompatible=false 时按钮仍可点。
     /// </summary>
     public bool IsCompatible { get; }
 

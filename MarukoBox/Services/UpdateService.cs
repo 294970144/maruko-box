@@ -42,7 +42,7 @@ public enum UpdateSource
 
 /// <summary>
 /// 从远端 jellyfin-ffmpeg release 拉到的完整信息（含资产、时间、是否 prerelease）。
-/// 用于「程序员」专列版本列表展示与按驱动兼容性过滤。
+/// 用于「专家」专列版本列表展示与按驱动兼容性过滤。
 /// </summary>
 public sealed record RemoteFfmpegRelease(
     string Tag,
@@ -99,7 +99,7 @@ public interface IUpdateService
 
     /// <summary>
     /// 判定单条目标版本是否应被允许推送（NVENC API 门槛）。
-    /// 程序员专列的版本列表里也用此方法给「兼容性」做软标注。
+    /// 专家专列的版本列表里也用此方法给「兼容性」做软标注。
     /// </summary>
     FfmpegUpdateOffer ShouldOfferFfmpegUpdate(GpuInfo gpu, string targetTag);
 
@@ -260,7 +260,7 @@ public sealed partial class UpdateService : IUpdateService
     /// 拉取 jellyfin-ffmpeg 的全部 release（跳过 draft），序列化为
     /// <see cref="RemoteFfmpegRelease"/> 列表。
     /// 优先级：8.x 与 7.x 均入选（含 prerelease），这是为了确保 NVENC API 13.1
-    /// 门槛与「程序员」专列版本列表都能看到完整候选。
+    /// 门槛与「专家」专列版本列表都能看到完整候选。
     /// </summary>
     private async Task<List<RemoteFfmpegRelease>> FetchAllReleasesAsync(UpdateSource source, CancellationToken ct)
     {
@@ -523,16 +523,20 @@ public sealed partial class UpdateService : IUpdateService
         long assetSize = 0;
         string? assetDigest = null;
         string? selectedAssetName = null;
+
+        // 【v1.12.0 变体】按「当前安装变体」挑包：x64 自包含 / ARM64 / 不自带 .NET。
+        // 变体由安装时写入的 installer-variant.txt 决定，缺失时回落进程架构（兼容老安装）。
+        // 无 .NET 版用独立前缀 MarukoBoxFwSetup，老客户端的前缀匹配看不见它，升级不受影响。
+        var currentVariant = InstallerVariants.DetectCurrent(
+            AppContext.BaseDirectory,
+            System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString());
+
         if (doc.RootElement.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
         {
-            // 【A4 修复】双架构资产必须按当前进程架构挑选。GitHub API 按名字排序返回，
-            // "-arm64.exe" 排在 ".exe" 前面；旧代码取第一个匹配项 → x64 用户拿到 ARM64 包，
-            // 与正文的 x64 哈希对不上，校验必然失败。Gitee 顺序相反，所以此前只有 GitHub 源踩坑。
             var allAssets = assets.EnumerateArray().ToList();
             var names = allAssets.Select(a =>
                 a.TryGetProperty("name", out var n) ? n.GetString() ?? string.Empty : string.Empty).ToList();
-            var index = SelectInstallerAssetIndex(names,
-                System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString());
+            var index = InstallerVariants.SelectAssetIndex(names, currentVariant);
             if (index >= 0)
             {
                 var asset = allAssets[index];
@@ -562,20 +566,20 @@ public sealed partial class UpdateService : IUpdateService
             assetSize = await ProbeContentLengthAsync(url, ct).ConfigureAwait(false);
         }
 
-        // 【C4 第二阶段 / A4 修复】期望哈希按选中资产的架构从 Release 正文对应行取得：
-        // x64 读「安装包 SHA-256:」，ARM64 读「ARM64 安装包 SHA-256:」。正文是独立于资产 CDN
-        // 的信任锚（发布账号级妥协仍可篡改正文，留待内嵌公钥验签收口）。
-        var isArm64 = IsArm64AssetName(selectedAssetName);
+        // 【C4 第二阶段 / A4 修复 / v1.12.0 变体】期望哈希按当前变体从 Release 正文对应行取得：
+        // x64 读「安装包 SHA-256:」，ARM64 读「ARM64 安装包 SHA-256:」，无 .NET 版读
+        // 「无.NET 安装包 SHA-256:」。正文是独立于资产 CDN 的信任锚（发布账号级妥协仍可篡改正文，
+        // 留待内嵌公钥验签收口）。
+        var isArm64 = currentVariant.IsArm64;
         var releaseBody = doc.RootElement.TryGetProperty("body", out var bodyEl) ? bodyEl.GetString() : null;
-        var bodyHash = ExtractInstallerHash(releaseBody, isArm64);
+        var bodyHash = ExtractInstallerHashByPattern(releaseBody, InstallerVariants.HashPattern(currentVariant));
 
-        // 正文缺对应架构的行时（如旧版 Release 只写了 x64 行），ARM64 回退到资产自带
-        // digest（GitHub 逐资产计算，形如 "sha256:<64hex>"）；仍拿不到则预期哈希为 null，
-        // 由 VerifyDownloadAsync 走「显式确认」兜底——绝不再拿 x64 哈希去校验 ARM64 包。
-        var expectedSha256 = bodyHash ?? (isArm64 ? ExtractDigestHash(assetDigest) : null);
+        // 正文缺对应变体的行时回退资产自带 digest（GitHub 逐资产计算，形如 "sha256:<64hex>"）；
+        // Gitee 无 digest → 预期哈希为 null，由 VerifyDownloadAsync 走「显式确认」兜底。
+        var expectedSha256 = bodyHash ?? ExtractDigestHash(assetDigest);
 
-        App.LogInfo($"更新资产：{selectedAssetName ?? "(未知)"}；期望哈希来源："
-            + (bodyHash is not null ? "Release 正文（按架构）"
+        App.LogInfo($"更新资产：{selectedAssetName ?? "(未知)"}（变体 {currentVariant.Id}）；期望哈希来源："
+            + (bodyHash is not null ? "Release 正文（按变体）"
                : expectedSha256 is not null ? "资产 digest（正文缺行回退）" : "无（显式确认兜底）"));
 
         return new AppReleaseInfo(rawTag, version, url, assetSize, expectedSha256);
@@ -1161,22 +1165,28 @@ public sealed partial class UpdateService : IUpdateService
 
     /// <summary>
     /// 【C4 第二阶段 / A4 修复】从 Release 正文提取对应架构安装包的期望 SHA-256。
-    /// 发布约定：发行说明含两行——
-    /// <c>安装包 SHA-256: &lt;64 位&gt;</c>（x64 主包）与
-    /// <c>ARM64 安装包 SHA-256: &lt;64 位&gt;</c>（ARM64 包）。
-    /// 行首锚定确保 x64 正则不会误匹配 ARM64 行（后者前缀含「ARM64」）。
+    /// 保留旧签名供回归与旧调用；v1.12.0 起实际更新链走 <see cref="ExtractInstallerHashByPattern"/>，
+    /// 按变体正则取行（含无 .NET 版第三行）。
+    /// 发布约定：正文含三行——
+    /// <c>安装包 SHA-256:</c>（x64）、<c>ARM64 安装包 SHA-256:</c>（ARM64）、
+    /// <c>无.NET 安装包 SHA-256:</c>（不自带 .NET）。行首锚定杜绝互相误配。
     /// 取不到返回 null（回退资产 digest / 旁挂 .sha256；都没有则进入「显式确认后安装」流程）。
     /// </summary>
     internal static string? ExtractInstallerHash(string? releaseBody, bool arm64 = false)
+    {
+        var pattern = arm64
+            ? @"^[ \t]*ARM64[ \t]+安装包[ \t]*SHA-?256[ \t]*[:：][ \t]*([0-9a-fA-F]{64})"
+            : @"^[ \t]*安装包[ \t]*SHA-?256[ \t]*[:：][ \t]*([0-9a-fA-F]{64})";
+        return ExtractInstallerHashByPattern(releaseBody, pattern);
+    }
+
+    /// <summary>按给定（完整行首锚定）正则从 Release 正文提取哈希；取不到返回 null。</summary>
+    internal static string? ExtractInstallerHashByPattern(string? releaseBody, string pattern)
     {
         if (string.IsNullOrEmpty(releaseBody))
         {
             return null;
         }
-
-        var pattern = arm64
-            ? @"^[ \t]*ARM64[ \t]+安装包[ \t]*SHA-?256[ \t]*[:：][ \t]*([0-9a-fA-F]{64})"
-            : @"^[ \t]*安装包[ \t]*SHA-?256[ \t]*[:：][ \t]*([0-9a-fA-F]{64})";
         var m = Regex.Match(releaseBody, pattern, RegexOptions.IgnoreCase | RegexOptions.Multiline);
         return m.Success ? m.Groups[1].Value.ToLowerInvariant() : null;
     }

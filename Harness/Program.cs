@@ -163,6 +163,40 @@ if (args.Any(a => a.Equals("update-asset", StringComparison.OrdinalIgnoreCase)))
 {
     return UpdateAssetRegression();
 }
+if (args.Any(a => a.Equals("theme", StringComparison.OrdinalIgnoreCase)))
+{
+    return ThemeRegression();
+}
+
+// 主题档位映射回归（亚克力材质档 + 老值回落），不依赖网络与 WinUI
+static int ThemeRegression()
+{
+    Console.WriteLine("=== 主题映射：亚克力背景材质档位 ===");
+    var cases = new (string Display, string Code, bool Acrylic)[]
+    {
+        ("跟随系统", "System", false),
+        ("浅色模式", "Light", false),
+        ("深色模式", "Dark", false),
+        ("亚克力", "Acrylic", true),
+    };
+    var fails = 0;
+    foreach (var c in cases)
+    {
+        var code = Themes.DisplayToCode(c.Display);
+        var back = Themes.CodeToDisplay(code);
+        var pass = code == c.Code && back == c.Display && Themes.IsAcrylic(code) == c.Acrylic;
+        if (!pass) fails++;
+        Console.WriteLine($"  {(pass ? "PASS" : "FAIL")} {c.Display} → {code} → {back}（亚克力={c.Acrylic}）");
+    }
+    var fallback = Themes.CodeToDisplay("未来主题") == "跟随系统" && Themes.DisplayToCode("未知") == "System";
+    if (!fallback) fails++;
+    Console.WriteLine($"  {(fallback ? "PASS" : "FAIL")} 未知主题值回落 System / 跟随系统");
+    var oldMica = Themes.CodeToDisplay("Mica") == "跟随系统";
+    if (!oldMica) fails++;
+    Console.WriteLine($"  {(oldMica ? "PASS" : "FAIL")} 旧 Mica 值回落「跟随系统」");
+    Console.WriteLine($"  主题映射: {(fails == 0 ? "PASS" : $"FAIL ({fails} 项)")}");
+    return fails == 0 ? 0 : 1;
+}
 
 // ---------- 双架构安装包选择回归（A4：v1.11.0 更新校验失败根因） ----------
 static int UpdateAssetRegression()
@@ -214,6 +248,48 @@ static int UpdateAssetRegression()
     var bodyNoPrefix = $"安装包: {armHash}\n";
     Check("无 SHA-256 标记行不匹配", UpdateService.ExtractInstallerHash(bodyNoPrefix) is null);
     Check("缺正文返回 null", UpdateService.ExtractInstallerHash(null) is null);
+
+    // v1.12.0 变体注册：三包混排下各变体精确选中自己的包与哈希行
+    Console.WriteLine("=== v1.12.0: 安装包变体（三包混排 + 老客户端兼容）===");
+    const string fwHash = "6b1651353a21f56a926a75f7eba9fb23214d6debc9443c32fd378675c803d8c3";
+    var threeBothOrders = new[]
+    {
+        new[] { "MarukoBoxSetup-Inno_1.12.0-arm64.exe", "MarukoBoxSetup-Inno_1.12.0.exe", "MarukoBoxFwSetup-Inno_1.12.0-x64.exe" },
+        new[] { "MarukoBoxFwSetup-Inno_1.12.0-x64.exe", "MarukoBoxSetup-Inno_1.12.0.exe", "MarukoBoxSetup-Inno_1.12.0-arm64.exe" },
+    };
+    foreach (var (label, names) in new[] { ("GitHub 序", threeBothOrders[0]), ("Gitee 序", threeBothOrders[1]) })
+    {
+        var x64v = InstallerVariants.Find(InstallerVariants.X64)!;
+        var armV = InstallerVariants.Find(InstallerVariants.Arm64)!;
+        var fwV = InstallerVariants.Find(InstallerVariants.NoDotNetX64)!;
+        var ix = InstallerVariants.SelectAssetIndex(names, x64v);
+        var ia = InstallerVariants.SelectAssetIndex(names, armV);
+        var ifw = InstallerVariants.SelectAssetIndex(names, fwV);
+        Check($"{label}: x64 选标准包", ix >= 0 && names[ix] == "MarukoBoxSetup-Inno_1.12.0.exe", ix >= 0 ? names[ix] : "-1");
+        Check($"{label}: ARM64 选 -arm64 包", ia >= 0 && names[ia] == "MarukoBoxSetup-Inno_1.12.0-arm64.exe", ia >= 0 ? names[ia] : "-1");
+        Check($"{label}: 无 .NET 选 Fw 包", ifw >= 0 && names[ifw] == "MarukoBoxFwSetup-Inno_1.12.0-x64.exe", ifw >= 0 ? names[ifw] : "-1");
+
+        // 老客户端（≤v1.11.1）用旧前缀规则：看不见 Fw 包，仍选对标准双包
+        var oldX = InstallerVariants.LegacySelectAssetIndex(names, "X64");
+        var oldA = InstallerVariants.LegacySelectAssetIndex(names, "Arm64");
+        Check($"{label}: 老客户端 x64 不受 Fw 包影响", oldX >= 0 && names[oldX] == "MarukoBoxSetup-Inno_1.12.0.exe", oldX >= 0 ? names[oldX] : "-1");
+        Check($"{label}: 老客户端 ARM64 不受影响", oldA >= 0 && names[oldA] == "MarukoBoxSetup-Inno_1.12.0-arm64.exe", oldA >= 0 ? names[oldA] : "-1");
+    }
+
+    var threeBody = $"安装包 SHA-256: {x64Hash}\nARM64 安装包 SHA-256: {armHash}\n无.NET 安装包 SHA-256: {fwHash}\n";
+    var fwVariant = InstallerVariants.Find(InstallerVariants.NoDotNetX64)!;
+    Check("无 .NET 版取第三行哈希", UpdateService.ExtractInstallerHashByPattern(threeBody,
+        InstallerVariants.HashPattern(fwVariant)) == fwHash);
+    Check("x64 变体正则不误配 ARM64 / 无.NET 行", UpdateService.ExtractInstallerHashByPattern(threeBody,
+        InstallerVariants.HashPattern(InstallerVariants.Find(InstallerVariants.X64)!)) == x64Hash);
+    Check("未知变体 id 返回 null", InstallerVariants.Find("future-variant") is null);
+    var tmpMarker = Path.Combine(Path.GetTempPath(), "mb_variant_probe_" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(tmpMarker);
+    File.WriteAllText(Path.Combine(tmpMarker, InstallerVariants.MarkerFileName), "nodotnet-x64");
+    Check("读取安装变体标记", InstallerVariants.DetectCurrent(tmpMarker, "X64").Id == InstallerVariants.NoDotNetX64);
+    Check("标记缺失回落 x64", InstallerVariants.DetectCurrent(Path.Combine(tmpMarker, "missing"), "X64").Id == InstallerVariants.X64);
+    Check("标记缺失回落 ARM64", InstallerVariants.DetectCurrent(Path.Combine(tmpMarker, "missing"), "Arm64").Id == InstallerVariants.Arm64);
+    Directory.Delete(tmpMarker, true);
 
     Console.WriteLine("=== v1.12.0: 移除「普通」档 + 老配置迁移 ===");
     foreach (var (display, expectCode, expectDisplay) in new[]

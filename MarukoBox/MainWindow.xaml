@@ -10,10 +10,6 @@
     Title="MarukoBox 2026"
     mc:Ignorable="d">
 
-    <Window.SystemBackdrop>
-        <MicaBackdrop />
-    </Window.SystemBackdrop>
-
     <!-- 导航窗格拖拽调宽（v1.9.1 根网格热区方案）：不再用独立命中窄条——
          整个根网格监听指针，按「指针 X 距窗格右缘 ≤6px」判定热区：
          热区内显示左右调整光标，按下开始拖拽（捕获指针）。

@@ -18,7 +18,7 @@
 | **设置** | **关于** |
 | ![](docs/screenshots/settings-dark.png) | ![](docs/screenshots/about-dark.png) |
 
-> 以上为全部 10 个页面的真实截图（v1.10.3，深色主题）。
+> 以上为全部 10 个页面的真实截图（深色主题）。
 
 ## 功能一览
 
@@ -36,7 +36,7 @@
 | **关于**           | 版本与运行环境信息                                   |
 
 - **内置 ffmpeg**：安装包捆绑 [jellyfin-ffmpeg](https://github.com/jellyfin/jellyfin-ffmpeg) 便携版，开箱即用；设置页可一键升级，升级时做驱动 / NVENC 能力校验（驱动过旧自动拦截，专家级可强制安装任意版本）。
-- **主题**：跟随系统 / 浅色 / 深色。
+- **主题**：跟随系统 / 浅色 / 深色 / 亚克力（亚克力为明暗跟随系统 + 窗口背景材质；需 Windows 11）。
 - **用户分级**：高级 / 专家两档，按级别显示不同复杂度选项（默认恒定质量编码，专家额外暴露自定义 ffmpeg 参数与版本强装）。
 - **习惯保持**：退出时记住编码设置，下次自动恢复。
 
@@ -72,7 +72,7 @@ maruko-box/
 
 ```powershell
 # 把 jellyfin-ffmpeg*portable_win64.zip 放入 third_party/ 后一键构建
-pwsh -File Installer-Inno\build-installer.ps1 -KeepPayload
+pwsh -File Installer-Inno\build-installer.ps1 -Arch x64 -KeepPayload
 # 产物：dist\MarukoBoxSetup-Inno_<版本>.exe（版本号随仓库 csproj / iss 同步变化）
 ```
 

@@ -132,11 +132,7 @@ public class EncodeSettings
     /// <summary>音轨处理：copy / aac128 / aac192 / opus128 / mute。</summary>
     public string AudioMode { get; set; } = "copy";
 
-    /// <summary>
-    /// 字幕处理：copy / drop。
-    /// TODO: 注释曾声称支持 burn（烧录），但 <c>FfmpegService.BuildAudioArgs</c>
-    /// 只实现了 copy 与 drop，烧录未实现——此处按实际能力修正注释。
-    /// </summary>
+    /// <summary>字幕处理：copy / drop（未实现烧录）。</summary>
     public string SubtitleMode { get; set; } = "copy";
 
     /// <summary>

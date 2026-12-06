@@ -38,10 +38,7 @@ public partial class SettingsViewModel : ObservableObject
     };
 
     /// <summary>主题下拉选项（中文显示名；配置存储英文代码）。</summary>
-    public ObservableCollection<string> ThemeOptions { get; } = new()
-    {
-        "跟随系统", "浅色模式", "深色模式"
-    };
+    public ObservableCollection<string> ThemeOptions { get; } = new(Themes.Options);
 
     /// <summary>
     /// 用户级别下拉选项。v1.12.0 起移除「普通」档，仅保留「高级 / 专家」；
@@ -65,9 +62,9 @@ public partial class SettingsViewModel : ObservableObject
     };
 
     /// <summary>
-    /// 「程序员」专列的 ffmpeg 版本列表（来自 GitHub releases 全量）。
+    /// 「专家」专列的 ffmpeg 版本列表（来自 GitHub releases 全量）。
     /// 仅当用户级别 = 专家时显示；点过「检查依赖」或单独的「刷新版本列表」后填充。
-    /// 程序员可点击任意行强制安装，绕过 NVENC 驱动门槛。
+    /// 专家可点击任意行强制安装，绕过 NVENC 驱动门槛。
     /// </summary>
     public ObservableCollection<FfmpegReleaseRow> FfmpegReleaseRows { get; } = new();
 
@@ -358,19 +355,9 @@ public partial class SettingsViewModel : ObservableObject
 
     // ---------- 主题显示名 <-> 配置代码 ----------
 
-    private static string ThemeToCode(string display) => display switch
-    {
-        "浅色模式" => "Light",
-        "深色模式" => "Dark",
-        _ => "System"
-    };
+    private static string ThemeToCode(string display) => Themes.DisplayToCode(display);
 
-    private static string CodeToThemeDisplay(string code) => code switch
-    {
-        "Light" => "浅色模式",
-        "Dark" => "深色模式",
-        _ => "跟随系统"
-    };
+    private static string CodeToThemeDisplay(string code) => Themes.CodeToDisplay(code);
 
     /// <summary>重新检测硬件能力（含 ffmpeg 运行版本与内置版本刷新）。</summary>
     [RelayCommand]
@@ -1309,7 +1296,7 @@ public partial class SettingsViewModel : ObservableObject
 
     /// <summary>
     /// 供 XAML ListView 行内 [安装此版本] 按钮调用的入口：从 parameter 拿 <see cref="FfmpegReleaseRow"/>，
-    /// 程序员可绕过 NVENC 门槛强制安装任意版本。
+    /// 专家可绕过 NVENC 门槛强制安装任意版本。
     /// </summary>
     [RelayCommand]
     private async Task InstallFfmpegRowAsync(FfmpegReleaseRow? row)

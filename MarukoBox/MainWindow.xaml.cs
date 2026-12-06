@@ -51,6 +51,30 @@ public sealed partial class MainWindow : Window
 
         // 导航窗格宽度/紧凑态恢复（config 独立字段，始终记忆，不受「保持习惯」开关影响）
         ApplyNavPaneStateFromConfig();
+
+        // 窗口背景材质：跟随主题下拉（默认 Mica；亚克力主题走 XAML SystemBackdrop）
+        ApplyBackdropFromConfig();
+    }
+
+    /// <summary>
+    /// 按配置主题设置窗口背景材质。依据微软官方 SystemBackdrop 指南用 XAML 属性
+    /// （Window.SystemBackdrop = MicaBackdrop / DesktopAcrylicBackdrop），无需控制器的
+    /// 目标绑定与主题同步——框架自动跟随明暗主题。System/Light/Dark 保持原 Mica 观感。
+    /// 材质在 Windows 11 才生效，低版本静默回落到默认背景，不阻塞启动。
+    /// </summary>
+    private void ApplyBackdropFromConfig()
+    {
+        try
+        {
+            var theme = AppServices.Config.Load().Theme;
+            SystemBackdrop = Themes.IsAcrylic(theme)
+                ? new Microsoft.UI.Xaml.Media.DesktopAcrylicBackdrop()
+                : new Microsoft.UI.Xaml.Media.MicaBackdrop();
+        }
+        catch
+        {
+            SystemBackdrop = new Microsoft.UI.Xaml.Media.MicaBackdrop();
+        }
     }
 
     /// <summary>【C7 修复】用户已确认「取消任务并退出」：放行下一次关窗（含 App.Shutdown 链）。</summary>

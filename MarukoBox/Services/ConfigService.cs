@@ -74,6 +74,38 @@ public static class UserLevels
     };
 }
 
+/// <summary>主题显示名 / 配置代码的集中映射（含窗口背景材质主题）。</summary>
+public static class Themes
+{
+    /// <summary>设置页下拉顺序：明暗三档 + 亚克力（材质档明暗跟随系统）。</summary>
+    public static readonly string[] Options =
+    {
+        "跟随系统", "浅色模式", "深色模式", "亚克力"
+    };
+
+    /// <summary>中文显示名 → 配置代码（System / Light / Dark / Acrylic）。</summary>
+    public static string DisplayToCode(string display) => display?.Trim() switch
+    {
+        "浅色模式" => "Light",
+        "深色模式" => "Dark",
+        "亚克力" => "Acrylic",
+        _ => "System"
+    };
+
+    /// <summary>配置代码 → 中文显示名（未知值回落「跟随系统」，含旧 Mica 值）。</summary>
+    public static string CodeToDisplay(string code) => code?.Trim() switch
+    {
+        "Light" => "浅色模式",
+        "Dark" => "深色模式",
+        "Acrylic" => "亚克力",
+        _ => "跟随系统"
+    };
+
+    /// <summary>是否为亚克力背景（其余主题一律 Mica，保持原观感）。</summary>
+    public static bool IsAcrylic(string code) =>
+        string.Equals(code, "Acrylic", StringComparison.OrdinalIgnoreCase);
+}
+
 /// <summary>
 /// 跨会话保留的用户设置。
 /// 字段与设置页控件一一对应。
@@ -100,7 +132,7 @@ public class AppConfig
     /// <summary>默认视频编码器：Auto / NvencHevc / NvencH264 / AmfHevc / QsvHevc / X264 / X265。</summary>
     public string DefaultEncoder { get; set; } = "Auto";
 
-    /// <summary>界面主题：System / Light / Dark。</summary>
+    /// <summary>界面主题：System / Light / Dark / Acrylic（Acrylic 为明暗跟随系统 + 亚克力背景材质）。旧 Mica 值回落 System。</summary>
     public string Theme { get; set; } = "System";
 
     /// <summary>默认输出目录。为空时输出到源文件同目录。</summary>

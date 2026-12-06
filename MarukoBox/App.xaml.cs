@@ -205,6 +205,8 @@ public partial class App : Application
         // ---------- 主题（必须在任何窗口内容加载前设置） ----------
         // "System"（跟随系统）不设置，让框架跟随 Windows 主题；
         // Light / Dark 显式设置 RequestedTheme。改动后需重启应用生效。
+        // Acrylic 只换窗口背景材质（明暗仍跟随系统），RequestedTheme 同样不设；
+        // 背景在 MainWindow 构造阶段按同一配置应用（SystemBackdrop 不要求早期设置）。
         ApplyThemeFromConfig();
 
         // ---------- 全局异常兜底（微软规范：运行中的应用是事实来源） ----------
@@ -263,15 +265,18 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// 从配置读取主题并在 App 构造阶段应用。
+    /// 从配置读取主题并在 App 构造阶段应用明暗配色。
     /// WinUI 3 的 <see cref="Application.RequestedTheme"/> 只能在窗口内容加载前设置，
     /// 运行中切换需要重启应用才能生效。
+    /// Acrylic 主题只换窗口背景材质、明暗跟随系统，这里不设 RequestedTheme；
+    /// 背景由 <see cref="MainWindow.ApplyBackdropFromConfig"/> 应用。
     /// </summary>
     private void ApplyThemeFromConfig()
     {
         try
         {
             var theme = AppServices.Config.Load().Theme;
+            // Acrylic 既不是 Light 也不是 Dark → 不设 RequestedTheme，明暗跟随系统
             if (string.Equals(theme, "Light", StringComparison.OrdinalIgnoreCase))
             {
                 RequestedTheme = ApplicationTheme.Light;

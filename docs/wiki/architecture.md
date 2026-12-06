@@ -41,7 +41,7 @@ App.xaml.cs
 MainWindow.xaml.cs
   ├─ 导航菜单（含「保持习惯」会话恢复 SaveSessionIfEnabled）
   ├─ 导航窗格拖拽调宽（根网格热区方案，v1.9.1+）
-  └─ 功能页导航项改为 NavItemModel 集合驱动，支持 Grip 拖拽重排（v1.10.6；顺序存 session.json，跟随「保持习惯」）
+  └─ 功能页导航项改为 NavItemModel 集合驱动，ListView 内置拖拽重排（顺序存 session.json，跟随「保持习惯」）
 ```
 
 ## 模块清单（与子页面映射）

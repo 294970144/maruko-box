@@ -94,3 +94,24 @@
 - **不自动下载更新**：仅提示，符合既有安全立场（见 UpdateService）。
 
 > 以上 ID 与 `release-notes-v1.10.3.md` 的 C1/C2/C3、CUDA 三件套、Harness 假绿等条目一一对应。
+
+## 窗口背景材质（亚克力）
+
+- **主题下拉 4 档**：跟随系统 / 浅色 / 深色 / 亚克力。按 Master 决定并入现有主题下拉（不另开独立设置项），选亚克力时明暗固定跟随系统，不提供「无背景」档。
+- **云母档已移除**：云母（Mica）本就是 System/Light/Dark 三档一直使用的默认背景，单列一档在系统为深色时与「深色模式」视觉完全相同，无区分意义。移除后内部默认 Mica 保留（三档观感不变），旧配置值 `Mica` 由 `CodeToDisplay` 回落「跟随系统」。
+- **明暗与材质正交**：`App.ApplyThemeFromConfig` 只在代码为 Light/Dark 时设 `RequestedTheme`；Acrylic 不是这两个代码，自然不设 → 明暗跟随 Windows。背景材质由 `MainWindow.ApplyBackdropFromConfig` 在窗口构造阶段设 `Window.SystemBackdrop`。
+- **用 XAML SystemBackdrop、不用控制器**：依据微软官方《在 Windows 11 的桌面设备中应用云母或亚克力材料》，Windows App SDK 1.3+ 可直接给 `Window.SystemBackdrop` 赋 `MicaBackdrop` / `DesktopAcrylicBackdrop`，框架自动跟随系统明暗，无需 `MicaController` + `SystemBackdropConfiguration` + `DispatcherQueue` + `Activated/Closed/ThemeChanged` 四件套。本项目 SDK 2.5.1 满足。
+- **XAML 硬编码移除**：`MainWindow.xaml` 原有的 `<Window.SystemBackdrop><MicaBackdrop/></Window.SystemBackdrop>` 已删除，改由代码按配置设置；默认/System/Light/Dark 仍是 Mica，保持原观感。低版本 Windows 材质不生效但不崩（try-catch 兜底）。
+- **映射集中在 `Services.Themes`**（与 `UserLevels` 同模式）：`Options` / `DisplayToCode` / `CodeToDisplay` / `IsAcrylic`，ViewModel 与窗口不再各写一份。Harness `theme` 模式纯逻辑断言覆盖 4 档 + 未知值与旧 Mica 回落。
+
+## 安装包变体（v1.12.0 自动更新兼容）
+
+- **三包混排问题**：v1.12.0 起 Release 同时挂 x64 自包含 / ARM64 / 不自带 .NET 三包。老客户端（≤v1.11.1）的选包逻辑是 `MarukoBoxSetup` 前缀 + 第一个非 arm64；若新包沿用该前缀，x64 用户会被引导到无 .NET 包却拿 x64 哈希校验 → 失败。
+- **变体注册表 `Services/InstallerVariants`**：数据驱动的三条记录（Id / 资产名前缀 / 是否 ARM64 / 正文哈希行锚 / 显示名）。无 .NET 版用独立前缀 `MarukoBoxFwSetup`，老客户端的前缀匹配天然看不见它。新增变体只加记录，不改选择代码。
+- **安装变体标记**：构建时写 `installer-variant.txt` 到 payload（Inno 递归拷进 `{app}`），`UpdateService.GetLatestAppReleaseAsync` 从 `AppContext.BaseDirectory` 读它决定选包 + 取哈希行；标记缺失按进程架构回落（兼容老安装）。正文哈希行扩为三行，x64 行必须在前（旧客户端无锚定正则取第一处）。
+- **【v1.13.0 待移除的旧设计】** 以下均标注 `LEGACY v1.13.0`，下版一次性清理：
+  1. `InstallerVariants.LegacySelectAssetIndex`（仅回归用，证明老客户端不受影响）——连同 Harness 对应断言删除。
+  2. x64 / arm64 两条变体记录的 `MarukoBoxSetup` 前缀——统一换成不含历史包袱的新前缀。
+  3. `DetectCurrent` 的「标记文件缺失 → 按进程架构回落」——改为缺失即报错/显式确认，不再兼容老安装。
+  4. `UpdateService.IsArm64AssetName` / `SelectInstallerAssetIndex` / `ExtractInstallerHash(body, arm64)` 三个旧签名——Harness 旧断言同步替换为新变体 API。
+- **验证**：Harness `update-asset` 模式新增 16 项断言（GitHub/Gitee 两种资产排序 × 三变体精确选包 + 老客户端兼容 + 三行哈希提取 + 标记读取/回落），全 PASS。

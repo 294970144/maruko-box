@@ -434,7 +434,7 @@
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                             <TextBlock Text="主题" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
                             <Border Style="{StaticResource RestartBadge}"
-                                    ToolTipService.ToolTip="主题在应用重启后生效；保存时会询问是否立即重启。">
+                                    ToolTipService.ToolTip="主题在应用重启后生效；保存时会询问是否立即重启。亚克力为窗口背景材质，明暗跟随系统，需 Windows 11。">
                                 <TextBlock Text="⚠ 重启后生效" FontSize="11"
                                            Foreground="{ThemeResource SystemFillColorCautionBrush}" />
                             </Border>
