@@ -432,7 +432,6 @@ public sealed partial class MainWindow : Window
             {
                 var snapshot = video.ViewModel.CaptureSession();
                 existing.Settings = snapshot.Settings;
-                existing.QualityPreset = snapshot.QualityPreset;
                 existing.OutputDir = snapshot.OutputDir;
             }
             else if (page is TrimPage trim)

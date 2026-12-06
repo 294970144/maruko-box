@@ -44,12 +44,12 @@ public partial class SettingsViewModel : ObservableObject
     };
 
     /// <summary>
-    /// 用户级别下拉选项（v1.3.0 起改为「普通 / 高级 / 专家」；v1.2.0 及更早的
-    /// 「默认 / 高手 / 程序员」仍被 <see cref="UserLevels.DisplayToCode"/> 兼容映射）。
+    /// 用户级别下拉选项。v1.12.0 起移除「普通」档，仅保留「高级 / 专家」；
+    /// 历史显示名仍被 <see cref="UserLevels.DisplayToCode"/> 兼容映射。
     /// </summary>
     public ObservableCollection<string> UserLevelOptions { get; } = new()
     {
-        "普通", "高级", "专家"
+        "高级", "专家"
     };
 
     /// <summary>
@@ -209,7 +209,7 @@ public partial class SettingsViewModel : ObservableObject
 
     /// <summary>用户级别下拉的当前选中项（中文显示名）。</summary>
     [ObservableProperty]
-    public partial string SelectedUserLevel { get; set; } = "普通";
+    public partial string SelectedUserLevel { get; set; } = "高级";
 
     /// <summary>本次保存前记录的「主题」「用户级别」原值，用于在重启弹窗中判定是否真的需要重启。</summary>
     private string _savedThemeBeforeSave = string.Empty;

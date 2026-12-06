@@ -14,7 +14,7 @@
 | 图片 | `ImagePage` | `ImageViewModel` | png / jpg / webp 互转；数值统一 `NumberBox`（v1.10.0），缩放留空 = 不缩放 |
 | 字幕 | `SubtitlePage` | `SubtitleViewModel` | 嵌入 + srt / ass / webvtt 互转；输出目录回退（v1.10.1） |
 | 工具 | `ToolsPage` | `ToolsViewModel` | 媒体信息查看（`ProbeInfoAsync`） |
-| 设置 | `SettingsPage` | `SettingsViewModel` | 普通 / 高级 / 专家三模式、脏状态红点、ffmpeg 路径校验、GPU 设备引导、检查更新 / 检查依赖、专家专列 ffmpeg 版本强装 |
+| 设置 | `SettingsPage` | `SettingsViewModel` | 高级 / 专家两模式（v1.12.0 移除普通档）、脏状态红点、ffmpeg 路径校验、GPU 设备引导、检查更新 / 检查依赖、专家专列 ffmpeg 版本强装 |
 | 关于 | `AboutPage` | — | 版本 / 许可信息；`HorizontalAlignment="Left"` 修正（v1.10.3） |
 | 占位 | `PlaceholderPage` | — | 未启用功能占位页 |
 
@@ -31,7 +31,7 @@
 
 ## 设置页三模式
 
-`SettingsViewModel` 分普通 / 高级 / 专家三档，专家模式额外暴露 ffmpeg 版本强装等底层操作。脏状态在左侧导航与设置项旁以红点提示；「更新源」切换即改即存、从脏追踪中移除（v1.9.0）。保存采用「载入 → 改字段 → 写穿」，修复了 v1.10.1 中 `new AppConfig{…}` 只赋 9/11 字段导致 `AutoCheckUpdates` / `NavPaneExpandedWidth` 被静默重置的缺陷。
+`SettingsViewModel` 分高级 / 专家两档（v1.12.0 移除普通档，老配置 `default` 平滑迁移到高级），专家模式额外暴露 ffmpeg 版本强装等底层操作。脏状态在左侧导航与设置项旁以红点提示；「更新源」切换即改即存、从脏追踪中移除（v1.9.0）。保存采用「载入 → 改字段 → 写穿」，修复了 v1.10.1 中 `new AppConfig{…}` 只赋 9/11 字段导致 `AutoCheckUpdates` / `NavPaneExpandedWidth` 被静默重置的缺陷。
 
 ## 相关文件
 

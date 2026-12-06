@@ -26,8 +26,7 @@ public class EncodeSettings
 
     /// <summary>
     /// 码率控制模式：cbr / vbr / cqp / 2pass。
-    /// v1.4.1 起默认 cqp（恒定质量）——与产品定位「恒定质量优先」一致，
-    /// 也避免「普通」级选了质量档却仍走 vbr 默认码率导致档位失效（见 B1）。
+    /// v1.4.1 起默认 cqp（恒定质量）——与产品定位「恒定质量优先」一致。
     /// </summary>
     public string RateControl { get; set; } = "cqp";
 
@@ -42,7 +41,7 @@ public class EncodeSettings
 
     /// <summary>
     /// 恒定质量值 (CQP)，0 = 无损，51 = 最差。用于 cqp 模式。
-    /// 默认 22 = 质量档「高」，与 SelectedQualityPreset 默认值保持一致。
+    /// 默认 22（恒定质量「高」档对应的 CRF/CQP 值）。
     /// </summary>
     public int Quality { get; set; } = 22;
 
@@ -84,7 +83,7 @@ public class EncodeSettings
     /// <summary>命令自定义模式的原始 ffmpeg 视频参数（仅视频编码器部分，不含 -i / -c:v / 输出）。</summary>
     public string CustomArgs { get; set; } = string.Empty;
 
-    /// <summary>CRF 值，0 ~ 51。默认 22 = 质量档「高」。</summary>
+    /// <summary>CRF 值，0 ~ 51。默认 22。</summary>
     public int Crf { get; set; } = 22;
 
     /// <summary>x264/x265 Preset：ultrafast ~ placebo。</summary>

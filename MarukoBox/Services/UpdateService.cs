@@ -562,22 +562,21 @@ public sealed partial class UpdateService : IUpdateService
             assetSize = await ProbeContentLengthAsync(url, ct).ConfigureAwait(false);
         }
 
-        // 【C4 第二阶段】期望哈希改从 Release 正文取得：当前发布策略不上传旁挂 .sha256，
-        // 与资产同源的旁挂校验长期空转；正文内嵌哈希是独立于资产 CDN 的信任锚
-        // （发布账号级妥协仍可篡改正文，留待内嵌公钥验签收口）。
-        var bodyHash = ExtractInstallerHash(
-            doc.RootElement.TryGetProperty("body", out var bodyEl) ? bodyEl.GetString() : null);
+        // 【C4 第二阶段 / A4 修复】期望哈希按选中资产的架构从 Release 正文对应行取得：
+        // x64 读「安装包 SHA-256:」，ARM64 读「ARM64 安装包 SHA-256:」。正文是独立于资产 CDN
+        // 的信任锚（发布账号级妥协仍可篡改正文，留待内嵌公钥验签收口）。
+        var isArm64 = IsArm64AssetName(selectedAssetName);
+        var releaseBody = doc.RootElement.TryGetProperty("body", out var bodyEl) ? bodyEl.GetString() : null;
+        var bodyHash = ExtractInstallerHash(releaseBody, isArm64);
 
-        // 【A4】正文「安装包 SHA-256:」是 x64 主包的锚。若选中的是 ARM64 资产，
-        // 正文哈希与之无关，必须改用资产自带 digest（GitHub 对资产逐条计算，
-        // 形如 "sha256:<64hex>"）——否则下载 ARM64 包拿 x64 哈希校验必然失败。
-        // 没有 digest（如 Gitee）时保留正文哈希，交由既有「显式确认」兜底。
-        var expectedSha256 = IsArm64AssetName(selectedAssetName) && assetDigest is not null
-            ? ExtractDigestHash(assetDigest)
-            : bodyHash;
+        // 正文缺对应架构的行时（如旧版 Release 只写了 x64 行），ARM64 回退到资产自带
+        // digest（GitHub 逐资产计算，形如 "sha256:<64hex>"）；仍拿不到则预期哈希为 null，
+        // 由 VerifyDownloadAsync 走「显式确认」兜底——绝不再拿 x64 哈希去校验 ARM64 包。
+        var expectedSha256 = bodyHash ?? (isArm64 ? ExtractDigestHash(assetDigest) : null);
 
         App.LogInfo($"更新资产：{selectedAssetName ?? "(未知)"}；期望哈希来源："
-            + (expectedSha256 == bodyHash && bodyHash is not null ? "Release 正文" : "资产 digest"));
+            + (bodyHash is not null ? "Release 正文（按架构）"
+               : expectedSha256 is not null ? "资产 digest（正文缺行回退）" : "无（显式确认兜底）"));
 
         return new AppReleaseInfo(rawTag, version, url, assetSize, expectedSha256);
     }
@@ -1161,19 +1160,24 @@ public sealed partial class UpdateService : IUpdateService
     private static readonly Regex Sha256Pattern = new(@"\b[0-9a-fA-F]{64}\b", RegexOptions.Compiled);
 
     /// <summary>
-    /// 【C4 第二阶段】从 Release 正文提取安装包期望 SHA-256。
-    /// 发布约定：发行说明含一行「安装包 SHA-256: &lt;64 位十六进制&gt;」。
-    /// 取不到返回 null（回退旁挂 .sha256；再取不到进入「显式确认后安装」流程）。
+    /// 【C4 第二阶段 / A4 修复】从 Release 正文提取对应架构安装包的期望 SHA-256。
+    /// 发布约定：发行说明含两行——
+    /// <c>安装包 SHA-256: &lt;64 位&gt;</c>（x64 主包）与
+    /// <c>ARM64 安装包 SHA-256: &lt;64 位&gt;</c>（ARM64 包）。
+    /// 行首锚定确保 x64 正则不会误匹配 ARM64 行（后者前缀含「ARM64」）。
+    /// 取不到返回 null（回退资产 digest / 旁挂 .sha256；都没有则进入「显式确认后安装」流程）。
     /// </summary>
-    private static string? ExtractInstallerHash(string? releaseBody)
+    internal static string? ExtractInstallerHash(string? releaseBody, bool arm64 = false)
     {
         if (string.IsNullOrEmpty(releaseBody))
         {
             return null;
         }
 
-        var m = Regex.Match(releaseBody, @"安装包\s*SHA-?256\s*[:：]\s*([0-9a-fA-F]{64})",
-            RegexOptions.IgnoreCase);
+        var pattern = arm64
+            ? @"^[ \t]*ARM64[ \t]+安装包[ \t]*SHA-?256[ \t]*[:：][ \t]*([0-9a-fA-F]{64})"
+            : @"^[ \t]*安装包[ \t]*SHA-?256[ \t]*[:：][ \t]*([0-9a-fA-F]{64})";
+        var m = Regex.Match(releaseBody, pattern, RegexOptions.IgnoreCase | RegexOptions.Multiline);
         return m.Success ? m.Groups[1].Value.ToLowerInvariant() : null;
     }
 

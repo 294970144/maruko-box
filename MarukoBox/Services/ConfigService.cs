@@ -20,63 +20,57 @@ public interface IConfigService
 /// <summary>
 /// 用户级别：控制界面控件显示的详细程度。
 /// 存储于 <see cref="AppConfig.UserLevel"/>（字符串代码），界面显示用中文。
+/// <para>
+/// v1.12.0 起移除「普通」（Default）档——界面不再提供简化模式。枚举重编号为
+/// Expert=0 / Developer=1，使 <c>default(UserLevel)</c> 自然落到最低档「高级」；
+/// 老配置里的 "default" 由 <see cref="UserLevels.Parse"/> 平滑迁移到 Expert。
+/// </para>
 /// </summary>
 public enum UserLevel
 {
-    /// <summary>默认（小白）：只显示最常用功能。</summary>
-    Default = 0,
+    /// <summary>高级：显示进阶编码参数（最低档）。</summary>
+    Expert = 0,
 
-    /// <summary>高手：在默认基础上显示进阶编码参数。</summary>
-    Expert = 1,
-
-    /// <summary>程序员：显示全部功能（含自定义 ffmpeg 参数），即完整界面。</summary>
-    Developer = 2
+    /// <summary>专家：显示全部功能（含自定义 ffmpeg 参数），即完整界面。</summary>
+    Developer = 1
 }
 
 /// <summary>UserLevel 的解析与显示辅助。</summary>
 public static class UserLevels
 {
     /// <summary>
-    /// 配置代码（default/expert/developer，大小写不敏感）→ 枚举；无效值回落 Default。
-    /// 注意：解析的是存储代码，与 UI 显示名无关；UI 改名（默认/高手/程序员 → 普通/高级/专家）
-    /// 不影响此解析路径，旧配置文件无需迁移。
+    /// 配置代码（expert/developer，大小写不敏感）→ 枚举；无效值（含老版 "default"）回落 Expert。
+    /// 老用户配置里的 "default" 档已移除，统一迁移到最低档「高级」。
     /// </summary>
     public static UserLevel Parse(string? code) => code?.Trim().ToLowerInvariant() switch
     {
-        "expert" => UserLevel.Expert,
         "developer" => UserLevel.Developer,
-        _ => UserLevel.Default
+        _ => UserLevel.Expert
     };
 
     /// <summary>枚举 → 配置存储代码。</summary>
     public static string ToCode(UserLevel level) => level switch
     {
-        UserLevel.Expert => "expert",
         UserLevel.Developer => "developer",
-        _ => "default"
+        _ => "expert"
     };
 
-    /// <summary>
-    /// 枚举 → 设置页下拉的中文显示名。
-    /// v1.3.0 起改名为「普通 / 高级 / 专家」。
-    /// </summary>
+    /// <summary>枚举 → 设置页下拉的中文显示名（高级 / 专家）。</summary>
     public static string ToDisplay(UserLevel level) => level switch
     {
-        UserLevel.Expert => "高级",
         UserLevel.Developer => "专家",
-        _ => "普通"
+        _ => "高级"
     };
 
     /// <summary>
     /// 设置页中文显示名 → 配置代码（大小写不敏感）。
-    /// 同时兼容 v1.2.0 及更早的命名（「默认 / 高手 / 程序员」），
-    /// 保证升级 v1.3.0 后既有用户的配置不会被识别成「默认级别」。
+    /// 仍兼容历史命名（「高手」=高级、「程序员」=专家），避免旧配置被误判。
+    /// 已移除的「普通 / 默认」回落到最低档 expert。
     /// </summary>
     public static string DisplayToCode(string display) => (display ?? string.Empty).Trim() switch
     {
-        "高级" or "高手" or "Expert" => "expert",
         "专家" or "程序员" or "Developer" => "developer",
-        _ => "default"
+        _ => "expert"
     };
 }
 
@@ -123,7 +117,7 @@ public class AppConfig
 
     /// <summary>用户级别：default（普通/默认/小白）/ expert（高级/高手）/ developer（专家/程序员）。
     /// 控制各页面控件显示的详细程度，切换后重启生效。</summary>
-    public string UserLevel { get; set; } = "default";
+    public string UserLevel { get; set; } = "expert";
 
     /// <summary>
     /// 保持习惯：退出时记住视频页编码参数，下次启动自动恢复（session.json）。

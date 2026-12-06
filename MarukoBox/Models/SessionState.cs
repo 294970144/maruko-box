@@ -17,9 +17,6 @@ public class SessionState
     /// </summary>
     public EncodeSettings Settings { get; set; } = new();
 
-    /// <summary>「普通」级质量档（low/medium/high/veryhigh），纯 UI 选择状态。</summary>
-    public string QualityPreset { get; set; } = QualityPresets.Default;
-
     /// <summary>输出文件夹（VideoViewModel 独有，不在 EncodeSettings 里）。</summary>
     public string OutputDir { get; set; } = string.Empty;
 
@@ -56,7 +53,6 @@ public class SessionState
         public string Encoder { get; set; } = "Auto";
         public string RateControl { get; set; } = "cqp";
         public string CpuMode { get; set; } = "crf";
-        public string QualityPreset { get; set; } = QualityPresets.Default;
         public int Crf { get; set; } = 22;
         public int Quality { get; set; } = 22;
         public int BitrateKbps { get; set; } = 4000;
@@ -79,7 +75,6 @@ public class SessionState
         /// <summary>把扁平旧格式转换为新的 <see cref="SessionState"/>。</summary>
         public SessionState ToSessionState() => new()
         {
-            QualityPreset = QualityPreset,
             OutputDir = OutputDir,
             Settings = new EncodeSettings
             {

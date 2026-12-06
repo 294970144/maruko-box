@@ -202,7 +202,41 @@ static int UpdateAssetRegression()
     Check("大小写变体识别", UpdateService.IsArm64AssetName("MARUKOBOXSETUP-INNO_1.11.0-ARM64.EXE"));
     Check("x64 包不误判 ARM64", !UpdateService.IsArm64AssetName("MarukoBoxSetup-Inno_1.11.0.exe"));
 
-    Console.WriteLine($"=== A4 资产选择: {(fails == 0 ? "全部通过" : $"失败 {fails} 项")} ===");
+    Console.WriteLine("=== A4 续: 正文按架构提取哈希（行首锚定，杜绝 x64 行误配）===");
+    const string x64Hash = "8d8571564303284bc767be0c8bd3e729721d52e5b34d2c0512cbc0eee9a01756";
+    const string armHash = "a01f3c9eecebffc73b6d01067ad2edf63e8960ebde37014012e139eccdf48ce0";
+    var body = $"## 安装包\n- **x64（推荐）**：约 94 MB\n- **ARM64**：仅构建期验证\n\n安装包 SHA-256: {x64Hash}\nARM64 安装包 SHA-256: {armHash}\n";
+    Check("x64 取 x64 行", UpdateService.ExtractInstallerHash(body) == x64Hash);
+    Check("ARM64 取 ARM64 行", UpdateService.ExtractInstallerHash(body, arm64: true) == armHash);
+    var bodyOld = $"安装包 SHA-256: {x64Hash}\n";
+    Check("旧版单行正文：ARM64 取不到（回退 digest）", UpdateService.ExtractInstallerHash(bodyOld, arm64: true) is null);
+    Check("旧版单行正文：x64 仍可取", UpdateService.ExtractInstallerHash(bodyOld) == x64Hash);
+    var bodyNoPrefix = $"安装包: {armHash}\n";
+    Check("无 SHA-256 标记行不匹配", UpdateService.ExtractInstallerHash(bodyNoPrefix) is null);
+    Check("缺正文返回 null", UpdateService.ExtractInstallerHash(null) is null);
+
+    Console.WriteLine("=== v1.12.0: 移除「普通」档 + 老配置迁移 ===");
+    foreach (var (display, expectCode, expectDisplay) in new[]
+             {
+                 ("高级", "expert", "高级"),
+                 ("专家", "developer", "专家"),
+                 ("高手", "expert", "高级"),
+                 ("程序员", "developer", "专家"),
+                 ("普通", "expert", "高级"),
+                 ("默认", "expert", "高级"),
+             })
+    {
+        var code = UserLevels.DisplayToCode(display);
+        var back = UserLevels.ToDisplay(UserLevels.Parse(code));
+        Check($"\"{display}\" → {expectCode} → {expectDisplay}", code == expectCode && back == expectDisplay,
+            $"实际 {code} → {back}");
+    }
+    var migrated = UserLevels.Parse("default");
+    Check("老配置 \"default\" 迁移到 Expert", migrated == UserLevel.Expert && UserLevels.ToCode(migrated) == "expert");
+    Check("新配置默认 expert", new AppConfig().UserLevel == "expert");
+    Check("只有两档：Expert=0 / Developer=1", (int)UserLevel.Expert == 0 && (int)UserLevel.Developer == 1);
+
+    Console.WriteLine($"=== A4 资产选择 + 用户级别: {(fails == 0 ? "全部通过" : $"失败 {fails} 项")} ===");
     Console.Out.Flush();
     return fails == 0 ? 0 : 1;
 }
@@ -300,42 +334,6 @@ static int AudioFixRegression()
     Console.Out.Flush();
     return fails == 0 ? 0 : 1;
 }
-
-// ---------- B1 回归：质量四档必须真正落地为不同 CRF/CQP（纯逻辑，不依赖 ffmpeg） ----------
-// v1.4.0 该四档在 GPU 路径下完全失效（只写 Quality 但 RateControl 仍 vbr，四档输出体积相同）。
-// v1.4.1 由 QualityPresets.Apply 同步切换 cqp/crf 模式——这里直接断言两条路径的参数都正确。
-Console.WriteLine("=== B1 回归：质量四档落地校验（v1.4.1 修复）===");
-Console.Out.Flush();
-var presetFails = 0;
-foreach (var (preset, expect) in new (string Preset, int Expect)[]
-         {
-             (QualityPresets.Low, 30),
-             (QualityPresets.Medium, 26),
-             (QualityPresets.High, 22),
-             (QualityPresets.VeryHigh, 18),
-         })
-{
-    var s = new EncodeSettings();
-    QualityPresets.Apply(s, preset);
-    var crfOk = s.Crf == expect && s.Quality == expect;
-    var modeOk = s.RateControl == "cqp" && s.CpuMode == "crf";
-
-    // GPU（NVENC）路径：必须落到 -rc constqp -qp <expect>
-    var gpuArgs = new FfmpegService().BuildArguments(
-        s, EncoderType.NvencHevc, new GpuInfo { HasCudaScale = true });
-    var gpuOk = gpuArgs.Contains($"-rc constqp -qp {expect}", StringComparison.Ordinal);
-
-    // CPU（x264）路径：必须落到 -crf <expect>
-    var cpuArgs = new FfmpegService().BuildArguments(s, EncoderType.X264, new GpuInfo());
-    var cpuOk = cpuArgs.Contains($"-crf {expect}", StringComparison.Ordinal);
-
-    var pass = crfOk && modeOk && gpuOk && cpuOk;
-    if (!pass) presetFails++;
-    Console.WriteLine($"  {(pass ? "PASS" : "FAIL")} preset={preset} expect={expect} " +
-                      $"crf={s.Crf} qp={s.Quality} rc={s.RateControl} " +
-                      $"gpu={(gpuOk ? "ok" : "BAD")} cpu={(cpuOk ? "ok" : "BAD")}");
-}
-Console.WriteLine($"  B1 质量四档: {(presetFails == 0 ? "PASS" : $"FAIL ({presetFails} 项)")}");
 
 // ---------- B1' 回归：-gpu 只能给 NVENC ----------
 // v1.7.0 修复：此前 -gpu 对 Nvenc/Amf/Qsv 一视同仁地追加，而该参数只有 NVENC 认识，
@@ -557,7 +555,7 @@ static (int Code, string Err) RunFfmpeg(string ffmpegPath, string arguments)
 
 Console.WriteLine($"  编码器端到端: {(encoderFails == 0 ? "PASS" : $"FAIL ({encoderFails} 项)")}");
 
-return presetFails == 0 && ok && encoderFails == 0 ? 0 : 1;
+return ok && encoderFails == 0 ? 0 : 1;
 
 // 取第一条"看起来是错误原因"的行，便于一眼定位。
 // 只用于**展示**：判定由上面的「基线对照」负责，不再依赖关键字白名单。
@@ -644,28 +642,32 @@ static async Task<int> UpdateSmokeAsync()
 
     // 3) 内置 ffmpeg 更新查询（GitHub jellyfin-ffmpeg）+ 真实 GPU 门槛判定 + 推荐
     Console.WriteLine("\n--- 内置 ffmpeg 更新（GitHub jellyfin/jellyfin-ffmpeg） ---");
-    Console.WriteLine("\n--- v1.3.0: UserLevels 改名 + 兼容映射 ---");
+    Console.WriteLine("\n--- v1.12.0: 用户级别移除「普通」档 + 老配置迁移 ---");
     Console.Out.Flush();
-    var umCases = new (string Display, string ExpectCode)[]
+    var umCases = new (string Display, string ExpectCode, string ExpectDisplay)[]
     {
-        ("普通", "default"),
-        ("高级", "expert"),
-        ("专家", "developer"),
-        // v1.2.0 旧显示名仍兼容（防止既有用户升级后被识别为「default」）
-        ("默认", "default"),
-        ("高手", "expert"),
-        ("程序员", "developer"),
+        ("高级", "expert", "高级"),
+        ("专家", "developer", "专家"),
+        ("高手", "expert", "高级"),
+        ("程序员", "developer", "专家"),
+        // 已移除的「普通 / 默认」统一回落到最低档 expert（回显「高级」）
+        ("普通", "expert", "高级"),
+        ("默认", "expert", "高级"),
     };
     var umFails = 0;
     foreach (var c in umCases)
     {
         var code = UserLevels.DisplayToCode(c.Display);
         var back = UserLevels.ToDisplay(UserLevels.Parse(code));
-        var pass = code == c.ExpectCode && back == c.Display;
+        var pass = code == c.ExpectCode && back == c.ExpectDisplay;
         if (!pass) umFails++;
         Console.WriteLine($"  {(pass ? "PASS" : "FAIL")} DisplayToCode(\"{c.Display}\") = \"{code}\" (期望 \"{c.ExpectCode}\") → 回显 \"{back}\"");
     }
-    Console.WriteLine($"  v1.3.0 UserLevel 映射: {(umFails == 0 ? "PASS" : "FAIL ({umFails} 项)")}");
+    var migrated = UserLevels.Parse("default");
+    var migPass = migrated == UserLevel.Expert && UserLevels.ToCode(migrated) == "expert";
+    if (!migPass) umFails++;
+    Console.WriteLine($"  {(migPass ? "PASS" : "FAIL")} 老配置 \"default\" → {migrated} / code={UserLevels.ToCode(migrated)}");
+    Console.WriteLine($"  v1.12.0 UserLevel 映射: {(umFails == 0 ? "PASS" : "FAIL ({umFails} 项)")}");
 
     // 4) AppConfig.AfterCompletion 字段弃用：旧 JSON 含该字段时 Load 不会报错（System.Text.Json 默认忽略）
     Console.WriteLine("\n--- v1.3.0: AppConfig.AfterCompletion 反向兼容 ---");

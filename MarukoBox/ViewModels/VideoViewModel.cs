@@ -49,19 +49,6 @@ public partial class VideoViewModel : ObservableObject
         new() { Value = "custom", Name = "命令自定义（手动参数）" }
     };
 
-    /// <summary>
-    /// 「普通」级专属的恒定质量四档。值映射到 CRF（CPU）/ CQP（GPU），
-    /// 数值越低质量越高：低=30、中=26、高=22、非常高=18。
-    /// 映射与落地逻辑见 <see cref="QualityPresets"/>（独立模型，便于回归断言）。
-    /// </summary>
-    public ObservableCollection<OptionEntry> QualityPresetOptions { get; } = new()
-    {
-        new() { Value = QualityPresets.Low,      Name = "低（体积最小）" },
-        new() { Value = QualityPresets.Medium,   Name = "中" },
-        new() { Value = QualityPresets.High,     Name = "高（推荐）" },
-        new() { Value = QualityPresets.VeryHigh, Name = "非常高（体积最大）" }
-    };
-
     public ObservableCollection<OptionEntry> ContainerOptions { get; } = new()
     {
         new() { Value = "mp4", Name = "MP4" },
@@ -120,19 +107,12 @@ public partial class VideoViewModel : ObservableObject
     [ObservableProperty]
     public partial EncoderOption? SelectedEncoderOption { get; set; }
 
-    /// <summary>
-    /// GPU 码率控制。默认 cqp（恒定质量）——与 <see cref="QualityPresets"/> 的
-    /// 落地结果一致，避免「界面显示恒定质量、实际走 vbr 默认码率」的错位。
-    /// </summary>
+    /// <summary>GPU 码率控制。默认 cqp（恒定质量），与产品「恒定质量优先」定位一致。</summary>
     [ObservableProperty]
     public partial string SelectedRateControl { get; set; } = "cqp";
 
     [ObservableProperty]
     public partial string SelectedCpuMode { get; set; } = "crf";
-
-    /// <summary>「普通」级质量档（low/medium/high/veryhigh）；变更即写入 CRF 与 CQP 两条路径。</summary>
-    [ObservableProperty]
-    public partial string SelectedQualityPreset { get; set; } = QualityPresets.Default;
 
     /// <summary>命令自定义模式的原始 ffmpeg 视频参数。</summary>
     [ObservableProperty]
@@ -223,10 +203,7 @@ public partial class VideoViewModel : ObservableObject
             new EncoderOption { Type = EncoderType.X264, Name = "x264 (CPU)" },
             new EncoderOption { Type = EncoderType.X265, Name = "x265 (CPU)" }
         };
-        EncoderOptions = new ObservableCollection<EncoderOption>(
-            UserLevel == UserLevel.Default
-                ? all.Where(o => o.Type is EncoderType.Auto or EncoderType.NvencHevc or EncoderType.X264)
-                : all);
+        EncoderOptions = new ObservableCollection<EncoderOption>(all);
 
         var config = _config.Load();
         GpuDevice = config.GpuDevice;
@@ -235,11 +212,6 @@ public partial class VideoViewModel : ObservableObject
                                 ?? EncoderOptions[0];
 
         SyncToSettings();
-
-        // 让默认质量档（「高」=22）真正落到 Settings：
-        // 属性初始化器直接写后端字段，不会触发 OnSelectedQualityPresetChanged，
-        // 因此这里显式 Apply 一次，保证「界面档位」与「实际参数」从一开始就是一致的。
-        QualityPresets.Apply(Settings, SelectedQualityPreset);
 
         KeepOriginalResolution = Settings.KeepOriginalResolution;
 
@@ -318,7 +290,6 @@ public partial class VideoViewModel : ObservableObject
         return new SessionState
         {
             Settings = snapshot,
-            QualityPreset = SelectedQualityPreset,
             OutputDir = OutputDir
         };
     }
@@ -332,10 +303,7 @@ public partial class VideoViewModel : ObservableObject
         }
 
         // 顺序要点：先恢复 Selected*（它们会通过 partial 回调写回 Settings），
-        // 再逐个赋值 Settings 的其余字段——保证「最后一次写入」是快照里的真实值，
-        // 不会被 SelectedQualityPresetChanged 里的 QualityPresets.Apply 覆盖。
-        SelectedQualityPreset = s.QualityPreset;
-
+        // 再逐个赋值 Settings 的其余字段——保证「最后一次写入」是快照里的真实值。
         if (Enum.TryParse<EncoderType>(s.Settings.Encoder.ToString(), out var enc))
         {
             var opt = EncoderOptions.FirstOrDefault(o => o.Type == enc);
@@ -410,17 +378,6 @@ public partial class VideoViewModel : ObservableObject
         RaiseVisibility();
     }
 
-    partial void OnSelectedQualityPresetChanged(string value)
-    {
-        // 【v1.4.1 / B1 修复】同时写 CRF（CPU 路径）与 CQP Quality（GPU 路径），
-        // 并且把两条路径的「模式」一并切到恒定质量——否则 GPU 分支仍在读
-        // RateControl 默认值走 -rc vbr -b:v 4000k，四档数值被完全忽略，
-        // 选「低」和「非常高」输出完全相同。
-        // 抽到 QualityPresets.Apply 里，Harness 可直接断言，防止再次逃逸。
-        QualityPresets.Apply(Settings, value);
-        RaiseVisibility();
-    }
-
     partial void OnGpuInfoChanged(GpuInfo value)
     {
         // 硬件检测完成后，Auto 的解析结果可能从 CPU 变为 GPU，需刷新面板可见性。
@@ -466,13 +423,6 @@ public partial class VideoViewModel : ObservableObject
         Settings.CpuTune = SelectedCpuTune;
         Settings.AfterCompletion = SelectedAfter;
         Settings.GpuDevice = GpuDevice;
-
-        // 保持「质量档」与「实际参数」的一致性：
-        // 高级/专家级改过码率控制后，若用户又切回普通级档位，这里也不会留下错位。
-        if (UserLevel == UserLevel.Default)
-        {
-            QualityPresets.Apply(Settings, SelectedQualityPreset);
-        }
     }
 
     /// <summary>检测硬件能力（供参数构建与编码器解析使用）。</summary>

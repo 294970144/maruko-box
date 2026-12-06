@@ -78,8 +78,12 @@
 
 | ID | 现象 | 根因 | 对策 |
 |----|------|------|------|
-| **A4** | v1.11.0 从 1.10.8 更新时报「SHA-256 与发布的不一致」 | 首次双包同发，GitHub API 按名字排序返回（`-arm64.exe` 在前）；`GetLatestAppReleaseAsync` 取第一个 `MarukoBoxSetup*.exe` 就 break → x64 用户下载了 ARM64 包，而正文哈希是 x64 的。Gitee 顺序相反，故只 GitHub 源踩坑 | 新增 `SelectInstallerAssetIndex(names, arch)` 按 `RuntimeInformation.ProcessArchitecture` 选包；ARM64 资产的期望哈希改用 GitHub 资产自带 `digest`（与资产严格绑定），x64 仍用正文锚保持高信任模型 |
+| **A4** | v1.11.0 从 1.10.8 更新时报「SHA-256 与发布的不一致」 | 首次双包同发，GitHub API 按名字排序返回（`-arm64.exe` 在前）；`GetLatestAppReleaseAsync` 取第一个 `MarukoBoxSetup*.exe` 就 break → x64 用户下载了 ARM64 包，而正文哈希是 x64 的。Gitee 顺序相反，故只 GitHub 源踩坑 | 新增 `SelectInstallerAssetIndex(names, arch)` 按 `RuntimeInformation.ProcessArchitecture` 选包。**续修（v1.12.0）**：首修让 ARM64 走 GitHub 资产 `digest`，但 Gitee 无 digest → 回退正文 x64 哈希仍失败；改为正文写两行哈希（`安装包 SHA-256:` + `ARM64 安装包 SHA-256:`，x64 行必须在前以兼容旧客户端的无锚定正则），`ExtractInstallerHash(body, arm64)` 行首锚定按架构各取一行，缺行才回退 digest / 显式确认 |
 | **A5** | CN 源报「下载地址不在受信来源白名单内，已中止」 | Gitee 发行附件下载 302 到官方 CDN 子域（实测 `foruda.gitee.com`，用户侧 `fosdb.gitee.com`），白名单只列裸 `gitee.com` | 放宽到 `*.gitee.com` 官方子域；`gitee.com.attacker.net` 之类仍拒绝。C4 白名单/逐跳校验机制不变 |
+
+## 用户级别
+
+- **v1.12.0 移除「普通」（Default）档**：只保留「高级 / 专家」两档。枚举重编号 `Expert=0` / `Developer=1`，使 `default(UserLevel)` 自然落到最低档；老配置 `default` 经 `UserLevels.Parse` 平滑迁移到 Expert，`DisplayToCode("普通"/"默认")` 也回落 expert，避免老用户落到未定义枚举值。连根清理「普通」档专属逻辑：质量档四档（`QualityPresets` 模型 + VideoPage 面板 + SessionState 字段 + Harness B1 断言）、精简编码器分支、`UserLevelEqualsToVisibility` 转换器。`EncodeSettings` 默认值（cqp/crf/22）不受影响。
 
 ## 安全与脱敏
 
